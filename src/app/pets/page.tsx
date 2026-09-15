@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import type { Pet } from "@/lib/types";
+import type { PetWithClient } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -8,14 +8,14 @@ export default async function PetsPage() {
   const supabase = await createClient();
   const { data: pets, error } = await supabase
     .from("pets")
-    .select("*")
+    .select("*, clients(*)")
     .order("name", { ascending: true });
 
   if (error) {
     return <p className="text-red-600">Failed to load pets: {error.message}</p>;
   }
 
-  const list = (pets ?? []) as Pet[];
+  const list = (pets ?? []) as unknown as PetWithClient[];
 
   return (
     <div className="space-y-4">
@@ -36,14 +36,17 @@ export default async function PetsPage() {
             <Link href={`/pets/${pet.id}`} className="card block hover:border-brand-400">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="font-semibold text-gray-800">{pet.name}</p>
+                  <p className="font-semibold text-gray-800">
+                    {pet.name} <span className="font-normal text-gray-400">{pet.code}</span>
+                  </p>
                   <p className="text-sm text-gray-500">
                     {pet.species}
-                    {pet.breed ? ` · ${pet.breed}` : ""} · Owner: {pet.owner_name}
+                    {pet.breed ? ` · ${pet.breed}` : ""} · Client: {pet.clients?.name}{" "}
+                    <span className="text-gray-400">{pet.clients?.code}</span>
                   </p>
                 </div>
-                {pet.owner_phone && (
-                  <span className="text-sm text-gray-400">{pet.owner_phone}</span>
+                {pet.clients?.phone && (
+                  <span className="text-sm text-gray-400">{pet.clients.phone}</span>
                 )}
               </div>
             </Link>

@@ -1,11 +1,15 @@
-import type { Pet } from "@/lib/types";
+import type { Client, Pet } from "@/lib/types";
 
 export default function PetForm({
   pet,
+  clients,
+  defaultClientId,
   action,
   submitLabel,
 }: {
   pet?: Pet;
+  clients: Client[];
+  defaultClientId?: string;
   action: (formData: FormData) => void;
   submitLabel: string;
 }) {
@@ -37,33 +41,49 @@ export default function PetForm({
         </div>
       </div>
 
-      <hr className="border-gray-100" />
-
-      <div>
-        <label htmlFor="owner_name">Owner name *</label>
-        <input id="owner_name" name="owner_name" required defaultValue={pet?.owner_name} />
-      </div>
-
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label htmlFor="owner_phone">Owner phone</label>
-          <input id="owner_phone" name="owner_phone" defaultValue={pet?.owner_phone ?? ""} />
-        </div>
-        <div>
-          <label htmlFor="owner_email">Owner email</label>
-          <input
-            id="owner_email"
-            name="owner_email"
-            type="email"
-            defaultValue={pet?.owner_email ?? ""}
-          />
-        </div>
-      </div>
-
       <div>
         <label htmlFor="notes">Notes</label>
         <textarea id="notes" name="notes" rows={3} defaultValue={pet?.notes ?? ""} />
       </div>
+
+      {!pet && (
+        <>
+          <hr className="border-gray-100" />
+
+          <div>
+            <label htmlFor="client_id">Existing client</label>
+            <select id="client_id" name="client_id" defaultValue={defaultClientId ?? ""}>
+              <option value="">— Select a client —</option>
+              {clients.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.code} · {c.name}
+                  {c.phone ? ` (${c.phone})` : ""}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <p className="text-center text-xs uppercase tracking-wide text-gray-400">
+            or add a new client
+          </p>
+
+          <div>
+            <label htmlFor="new_client_name">New client name</label>
+            <input id="new_client_name" name="new_client_name" />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="new_client_phone">New client phone</label>
+              <input id="new_client_phone" name="new_client_phone" />
+            </div>
+            <div>
+              <label htmlFor="new_client_email">New client email</label>
+              <input id="new_client_email" name="new_client_email" type="email" />
+            </div>
+          </div>
+        </>
+      )}
 
       <button type="submit" className="btn-primary">
         {submitLabel}

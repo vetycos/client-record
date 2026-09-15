@@ -4,7 +4,13 @@ import { createClient } from "@/lib/supabase/server";
 import { addVisit, addReminder, completeReminder, deleteReminder } from "@/app/actions";
 import ReminderBadge from "@/components/ReminderBadge";
 import { formatDate, daysFromNow, today } from "@/lib/dates";
-import { REMINDER_LABELS, type Pet, type Visit, type Reminder, type ReminderType } from "@/lib/types";
+import {
+  REMINDER_LABELS,
+  type PetWithClient,
+  type Visit,
+  type Reminder,
+  type ReminderType,
+} from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +27,7 @@ export default async function PetDetailPage({ params }: { params: Promise<{ id: 
   const supabase = await createClient();
 
   const [{ data: pet, error: petError }, { data: visits }, { data: reminders }] = await Promise.all([
-    supabase.from("pets").select("*").eq("id", id).single(),
+    supabase.from("pets").select("*, clients(*)").eq("id", id).single(),
     supabase
       .from("visits")
       .select("*")
@@ -37,7 +43,7 @@ export default async function PetDetailPage({ params }: { params: Promise<{ id: 
 
   if (petError || !pet) notFound();
 
-  const typedPet = pet as Pet;
+  const typedPet = pet as unknown as PetWithClient;
   const typedVisits = (visits ?? []) as Visit[];
   const typedReminders = (reminders ?? []) as Reminder[];
   const pending = typedReminders.filter((r) => r.status === "pending");
@@ -50,16 +56,25 @@ export default async function PetDetailPage({ params }: { params: Promise<{ id: 
     <div className="space-y-8">
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-brand-700">{typedPet.name}</h1>
+          <h1 className="text-2xl font-bold text-brand-700">
+            {typedPet.name} <span className="text-lg font-normal text-gray-400">{typedPet.code}</span>
+          </h1>
           <p className="text-sm text-gray-500">
             {typedPet.species}
             {typedPet.breed ? ` · ${typedPet.breed}` : ""}
             {typedPet.color ? ` · ${typedPet.color}` : ""}
           </p>
           <p className="mt-1 text-sm text-gray-600">
-            Owner: {typedPet.owner_name}
-            {typedPet.owner_phone ? ` · ${typedPet.owner_phone}` : ""}
-            {typedPet.owner_email ? ` · ${typedPet.owner_email}` : ""}
+            Client:{" "}
+            {typedPet.clients ? (
+              <Link href={`/clients/${typedPet.clients.id}`} className="text-brand-600 hover:underline">
+                {typedPet.clients.name} ({typedPet.clients.code})
+              </Link>
+            ) : (
+              "—"
+            )}
+            {typedPet.clients?.phone ? ` · ${typedPet.clients.phone}` : ""}
+            {typedPet.clients?.email ? ` · ${typedPet.clients.email}` : ""}
           </p>
           {typedPet.notes && <p className="mt-1 text-sm text-gray-500">Notes: {typedPet.notes}</p>}
         </div>

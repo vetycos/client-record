@@ -5,22 +5,102 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { ReminderType, VisitType } from "@/lib/types";
 
-export async function createPet(formData: FormData) {
+export async function addClient(formData: FormData) {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   const { data, error } = await supabase
+    .from("clients")
+    .insert({
+      name: String(formData.get("name") ?? "").trim(),
+      phone: emptyToNull(formData.get("phone")),
+      email: emptyToNull(formData.get("email")),
+      notes: emptyToNull(formData.get("notes")),
+      created_by: user?.id,
+    })
+    .select("id")
+    .single();
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath("/clients");
+  redirect(`/clients/${data.id}`);
+}
+
+export async function updateClientRecord(clientId: string, formData: FormData) {
+  const supabase = await createClient();
+
+  const { error } = await supabase
+    .from("clients")
+    .update({
+      name: String(formData.get("name") ?? "").trim(),
+      phone: emptyToNull(formData.get("phone")),
+      email: emptyToNull(formData.get("email")),
+      notes: emptyToNull(formData.get("notes")),
+    })
+    .eq("id", clientId);
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath(`/clients/${clientId}`);
+  revalidatePath("/clients");
+  redirect(`/clients/${clientId}`);
+}
+
+export async function deleteClientRecord(clientId: string) {
+  const supabase = await createClient();
+  const { error } = await supabase.from("clients").delete().eq("id", clientId);
+  if (error) throw new Error(error.message);
+  revalidatePath("/clients");
+  redirect("/clients");
+}
+
+async function resolveClientId(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  formData: FormData,
+  userId: string | undefined
+): Promise<string> {
+  const existingClientId = emptyToNull(formData.get("client_id"));
+  if (existingClientId) return existingClientId;
+
+  const newClientName = emptyToNull(formData.get("new_client_name"));
+  if (!newClientName) {
+    throw new Error("Select an existing client or enter a new client's name.");
+  }
+
+  const { data, error } = await supabase
+    .from("clients")
+    .insert({
+      name: newClientName,
+      phone: emptyToNull(formData.get("new_client_phone")),
+      email: emptyToNull(formData.get("new_client_email")),
+      created_by: userId,
+    })
+    .select("id")
+    .single();
+
+  if (error) throw new Error(error.message);
+  return data.id;
+}
+
+export async function createPet(formData: FormData) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const clientId = await resolveClientId(supabase, formData, user?.id);
+
+  const { data, error } = await supabase
     .from("pets")
     .insert({
+      client_id: clientId,
       name: String(formData.get("name") ?? "").trim(),
       species: String(formData.get("species") ?? "dog"),
       breed: emptyToNull(formData.get("breed")),
       color: emptyToNull(formData.get("color")),
-      owner_name: String(formData.get("owner_name") ?? "").trim(),
-      owner_phone: emptyToNull(formData.get("owner_phone")),
-      owner_email: emptyToNull(formData.get("owner_email")),
       notes: emptyToNull(formData.get("notes")),
       created_by: user?.id,
     })
@@ -30,6 +110,7 @@ export async function createPet(formData: FormData) {
   if (error) throw new Error(error.message);
 
   revalidatePath("/pets");
+  revalidatePath("/clients");
   redirect(`/pets/${data.id}`);
 }
 
@@ -43,9 +124,6 @@ export async function updatePet(petId: string, formData: FormData) {
       species: String(formData.get("species") ?? "dog"),
       breed: emptyToNull(formData.get("breed")),
       color: emptyToNull(formData.get("color")),
-      owner_name: String(formData.get("owner_name") ?? "").trim(),
-      owner_phone: emptyToNull(formData.get("owner_phone")),
-      owner_email: emptyToNull(formData.get("owner_email")),
       notes: emptyToNull(formData.get("notes")),
     })
     .eq("id", petId);

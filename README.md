@@ -27,8 +27,12 @@ Total cost to run: **$0/month** on the free tiers, unless the business grows a l
    (save it somewhere safe — you likely won't need it again, but keep it).
 3. Once the project is ready, open **SQL Editor** in the left sidebar, click
    **New query**, paste the entire contents of [`supabase/schema.sql`](./supabase/schema.sql)
-   from this repo, and click **Run**. This creates the tables for pets, visits, and
-   reminders.
+   from this repo, and click **Run**. This creates the tables for clients, pets,
+   visits, and reminders.
+
+   If you already set up an earlier version of this app and have real data in it,
+   run [`supabase/migrations/002_clients_and_codes.sql`](./supabase/migrations/002_clients_and_codes.sql)
+   instead — it upgrades your existing tables in place without losing data.
 4. Go to **Authentication → Users** and click **Add user** to create your own login
    (the email/password you'll use to sign in to the site). You can add more staff
    logins the same way later.
@@ -64,8 +68,10 @@ Then open http://localhost:3000.
 
 ## What the app does
 
-- **Pets** — store each pet's name, species, breed, color, and the owner's name,
-  phone, and email.
+- **Clients** — each customer gets their own record with a short reference code
+  (e.g. `C-0001`), name, phone, and email. One client can have multiple pets.
+- **Pets** — each pet gets its own reference code (e.g. `P-0001`), linked to a
+  client, with name, species, breed, and color.
 - **Visit history** — log grooming or consultation visits with notes and dates.
 - **Reminders** — set due dates per pet for:
   - Vaccination
@@ -73,11 +79,12 @@ Then open http://localhost:3000.
   - Tick & flea treatment
   - Follow-up
   - Next grooming due date
-- **Dashboard** — the home page lists every pending reminder across all pets,
-  grouped into *Overdue*, *Due in the next 7 days*, and *Upcoming*, so nothing
-  slips through. Mark a reminder done with one click; add the next one whenever
-  you like (e.g. after a grooming visit, add the next grooming reminder for 6-8
-  weeks out).
+- **Dashboard** — the home page shows quick stats (total clients, total pets,
+  overdue reminders, reminders due soon) plus every pending reminder across all
+  pets, grouped into *Overdue*, *Due in the next 7 days*, and *Upcoming*, so
+  nothing slips through. Mark a reminder done with one click; add the next one
+  whenever you like (e.g. after a grooming visit, add the next grooming
+  reminder for 6-8 weeks out).
 
 ## Data permanence & backups
 

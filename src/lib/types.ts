@@ -15,17 +15,30 @@ export const REMINDER_LABELS: Record<ReminderType, string> = {
 
 export type VisitType = "grooming" | "consultation";
 
+export interface Client {
+  id: string;
+  code: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  notes: string | null;
+  created_at: string;
+}
+
 export interface Pet {
   id: string;
+  code: string;
+  client_id: string;
   name: string;
   species: string;
   breed: string | null;
   color: string | null;
-  owner_name: string;
-  owner_phone: string | null;
-  owner_email: string | null;
   notes: string | null;
   created_at: string;
+}
+
+export interface PetWithClient extends Pet {
+  clients: Client | null;
 }
 
 export interface Visit {
@@ -49,5 +62,5 @@ export interface Reminder {
 }
 
 export interface ReminderWithPet extends Reminder {
-  pets: { id: string; name: string; owner_name: string; owner_phone: string | null } | null;
+  pets: { id: string; code: string; name: string; clients: { name: string; phone: string | null } | null } | null;
 }

@@ -32,7 +32,10 @@ export default function Nav() {
         </Link>
         <nav className="flex items-center gap-1">
           <Link href="/" className={linkClass("/")}>
-            Reminders
+            Dashboard
+          </Link>
+          <Link href="/clients" className={linkClass("/clients")}>
+            Clients
           </Link>
           <Link href="/pets" className={linkClass("/pets")}>
             Pets
