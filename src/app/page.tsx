@@ -1,23 +1,32 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { completeReminder } from "@/app/actions";
-import ReminderBadge from "@/components/ReminderBadge";
-import { formatDate, getDueStatus } from "@/lib/dates";
+import { completeReminder, markReminderContacted } from "@/app/actions";
+import { formatDate, daysFromNow, today, getDueStatus } from "@/lib/dates";
 import { REMINDER_LABELS, type ReminderWithPet } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
   const supabase = await createClient();
+  const t = today();
+  const soon = daysFromNow(7);
 
-  const [{ data: reminders, error }, { count: clientCount }, { count: petCount }] = await Promise.all([
+  const [
+    { data: reminders, error },
+    { count: ownerCount },
+    { count: activePetCount },
+    { count: visitsTodayCount },
+  ] = await Promise.all([
     supabase
       .from("reminders")
-      .select("*, pets(id, code, name, clients(name, phone))")
+      .select("*, pets(id, code, name, owners(name, mobile))")
       .eq("status", "pending")
-      .order("due_date", { ascending: true }),
-    supabase.from("clients").select("*", { count: "exact", head: true }),
-    supabase.from("pets").select("*", { count: "exact", head: true }),
+      .lte("due_date", soon)
+      .order("due_date", { ascending: true })
+      .limit(30),
+    supabase.from("owners").select("*", { count: "exact", head: true }),
+    supabase.from("pets").select("*", { count: "exact", head: true }).eq("active", true),
+    supabase.from("visits").select("*", { count: "exact", head: true }).eq("visit_date", t),
   ]);
 
   if (error) {
@@ -25,40 +34,45 @@ export default async function DashboardPage() {
   }
 
   const list = (reminders ?? []) as unknown as ReminderWithPet[];
-  const overdue = list.filter((r) => getDueStatus(r.due_date) === "overdue");
-  const soon = list.filter((r) => getDueStatus(r.due_date) === "soon");
-  const upcoming = list.filter((r) => getDueStatus(r.due_date) === "upcoming");
+  const overdueCount = list.filter((r) => r.due_date < t).length;
+  const dueTodayCount = list.filter((r) => r.due_date === t).length;
+  const next7Count = list.filter((r) => r.due_date > t).length;
 
   return (
-    <div className="space-y-8">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-brand-700">Dashboard</h1>
-        <Link href="/pets/new" className="btn-primary">
-          + Add Pet
-        </Link>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-extrabold text-brand-700">Vetycos Command Centre</h1>
+          <p className="text-sm text-gray-500">Today: {formatDate(t)}</p>
+        </div>
+        <div className="flex gap-2">
+          <Link href="/owners/new" className="btn-primary">
+            + Register Owner
+          </Link>
+          <Link href="/pets/new" className="btn-primary">
+            + Register Pet
+          </Link>
+        </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatCard label="Clients" value={clientCount ?? 0} href="/clients" />
-        <StatCard label="Pets" value={petCount ?? 0} href="/pets" />
-        <StatCard label="Overdue" value={overdue.length} tone="overdue" />
-        <StatCard label="Due Soon" value={soon.length} tone="soon" />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <StatTile label="Owners" value={ownerCount ?? 0} href="/owners" />
+        <StatTile label="Active Pets" value={activePetCount ?? 0} href="/pets" />
+        <StatTile label="Visits Today" value={visitsTodayCount ?? 0} />
+        <StatTile label="Due Today" value={dueTodayCount} />
+        <StatTile label="Overdue" value={overdueCount} tone="overdue" />
+        <StatTile label="Next 7 Days" value={next7Count} />
       </div>
 
-      {list.length === 0 && (
-        <p className="card text-center text-gray-500">
-          No pending reminders. Add a pet and set reminders from their profile page.
-        </p>
-      )}
-
-      <Section title="Overdue" items={overdue} />
-      <Section title="Due in the next 7 days" items={soon} />
-      <Section title="Upcoming" items={upcoming} />
+      <div className="card">
+        <h2 className="mb-3 text-lg font-bold text-gray-800">Attention Required</h2>
+        <RemindersTable reminders={list} />
+      </div>
     </div>
   );
 }
 
-function StatCard({
+function StatTile({
   label,
   value,
   href,
@@ -67,75 +81,97 @@ function StatCard({
   label: string;
   value: number;
   href?: string;
-  tone?: "overdue" | "soon";
+  tone?: "overdue";
 }) {
-  const valueClass =
-    tone === "overdue"
-      ? "text-red-600"
-      : tone === "soon"
-        ? "text-amber-600"
-        : "text-brand-700";
-
+  const valueClass = tone === "overdue" ? "text-red-600" : "text-brand-700";
   const content = (
-    <div className="card text-center">
-      <p className={`text-2xl font-bold ${valueClass}`}>{value}</p>
+    <div className="stat-tile">
+      <p className={`text-2xl font-extrabold ${valueClass}`}>{value}</p>
       <p className="text-xs uppercase tracking-wide text-gray-500">{label}</p>
     </div>
   );
-
-  return href ? (
-    <Link href={href} className="block hover:border-brand-400">
-      {content}
-    </Link>
-  ) : (
-    content
-  );
+  return href ? <Link href={href}>{content}</Link> : content;
 }
 
-function Section({ title, items }: { title: string; items: ReminderWithPet[] }) {
-  if (items.length === 0) return null;
+export function RemindersTable({ reminders }: { reminders: ReminderWithPet[] }) {
+  if (reminders.length === 0) {
+    return <p className="py-6 text-center text-sm text-gray-500">No pending reminders in the next 7 days.</p>;
+  }
+
+  const t = today();
 
   return (
-    <section>
-      <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">
-        {title} ({items.length})
-      </h2>
-      <ul className="space-y-2">
-        {items.map((r) => (
-          <li key={r.id} className="card flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <Link
-                  href={`/pets/${r.pets?.id}`}
-                  className="font-semibold text-brand-700 hover:underline"
-                >
-                  {r.pets?.name ?? "Unknown pet"} {r.pets?.code}
-                </Link>
-                <span className="text-sm text-gray-500">
-                  {REMINDER_LABELS[r.reminder_type]}
-                </span>
-                <ReminderBadge dueDate={r.due_date} />
-              </div>
-              <p className="mt-1 text-sm text-gray-500">
-                Client: {r.pets?.clients?.name}
-                {r.pets?.clients?.phone ? ` · ${r.pets.clients.phone}` : ""} · Due{" "}
-                {formatDate(r.due_date)}
-              </p>
-              {r.notes && <p className="mt-1 text-sm text-gray-600">{r.notes}</p>}
-            </div>
-            <form
-              action={async () => {
-                "use server";
-                await completeReminder(r.id, r.pet_id);
-              }}
-            >
-              <button type="submit" className="btn-secondary whitespace-nowrap">
-                Mark done
-              </button>
-            </form>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <div className="overflow-x-auto">
+      <table className="data-table">
+        <thead>
+          <tr>
+            <th>Due</th>
+            <th>Pet</th>
+            <th>Owner</th>
+            <th>Reminder</th>
+            <th>Type</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {reminders.map((r) => {
+            const status = getDueStatus(r.due_date);
+            const dueClass =
+              r.status === "done"
+                ? "status-done"
+                : r.due_date < t
+                  ? "status-overdue"
+                  : status === "soon"
+                    ? "status-soon"
+                    : "";
+            return (
+              <tr key={r.id}>
+                <td className={dueClass}>{formatDate(r.due_date)}</td>
+                <td>
+                  <Link href={`/pets/${r.pets?.id}`} className="font-bold text-brand-700 hover:underline">
+                    {r.pets?.name}
+                  </Link>
+                  <br />
+                  <span className="text-xs text-gray-400">{r.pets?.code}</span>
+                </td>
+                <td>
+                  {r.pets?.owners?.name}
+                  <br />
+                  <span className="text-xs text-gray-400">{r.pets?.owners?.mobile}</span>
+                </td>
+                <td>{r.title}</td>
+                <td>
+                  <span className="pill">{REMINDER_LABELS[r.reminder_type]}</span>
+                </td>
+                <td>
+                  <div className="flex flex-wrap gap-1">
+                    <form
+                      action={async () => {
+                        "use server";
+                        await markReminderContacted(r.id, r.pet_id);
+                      }}
+                    >
+                      <button type="submit" className="btn-secondary whitespace-nowrap">
+                        Contacted
+                      </button>
+                    </form>
+                    <form
+                      action={async () => {
+                        "use server";
+                        await completeReminder(r.id, r.pet_id);
+                      }}
+                    >
+                      <button type="submit" className="btn-primary whitespace-nowrap">
+                        Complete
+                      </button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }

@@ -5,18 +5,20 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { ReminderType, VisitType } from "@/lib/types";
 
-export async function addClient(formData: FormData) {
+export async function addOwner(formData: FormData) {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   const { data, error } = await supabase
-    .from("clients")
+    .from("owners")
     .insert({
       name: String(formData.get("name") ?? "").trim(),
-      phone: emptyToNull(formData.get("phone")),
+      mobile: emptyToNull(formData.get("mobile")),
+      whatsapp: emptyToNull(formData.get("whatsapp")),
       email: emptyToNull(formData.get("email")),
+      address: emptyToNull(formData.get("address")),
       notes: emptyToNull(formData.get("notes")),
       created_by: user?.id,
     })
@@ -25,57 +27,59 @@ export async function addClient(formData: FormData) {
 
   if (error) throw new Error(error.message);
 
-  revalidatePath("/clients");
-  redirect(`/clients/${data.id}`);
+  revalidatePath("/owners");
+  redirect(`/owners/${data.id}`);
 }
 
-export async function updateClientRecord(clientId: string, formData: FormData) {
+export async function updateOwner(ownerId: string, formData: FormData) {
   const supabase = await createClient();
 
   const { error } = await supabase
-    .from("clients")
+    .from("owners")
     .update({
       name: String(formData.get("name") ?? "").trim(),
-      phone: emptyToNull(formData.get("phone")),
+      mobile: emptyToNull(formData.get("mobile")),
+      whatsapp: emptyToNull(formData.get("whatsapp")),
       email: emptyToNull(formData.get("email")),
+      address: emptyToNull(formData.get("address")),
       notes: emptyToNull(formData.get("notes")),
     })
-    .eq("id", clientId);
+    .eq("id", ownerId);
 
   if (error) throw new Error(error.message);
 
-  revalidatePath(`/clients/${clientId}`);
-  revalidatePath("/clients");
-  redirect(`/clients/${clientId}`);
+  revalidatePath(`/owners/${ownerId}`);
+  revalidatePath("/owners");
+  redirect(`/owners/${ownerId}`);
 }
 
-export async function deleteClientRecord(clientId: string) {
+export async function deleteOwner(ownerId: string) {
   const supabase = await createClient();
-  const { error } = await supabase.from("clients").delete().eq("id", clientId);
+  const { error } = await supabase.from("owners").delete().eq("id", ownerId);
   if (error) throw new Error(error.message);
-  revalidatePath("/clients");
-  redirect("/clients");
+  revalidatePath("/owners");
+  redirect("/owners");
 }
 
-async function resolveClientId(
+async function resolveOwnerId(
   supabase: Awaited<ReturnType<typeof createClient>>,
   formData: FormData,
   userId: string | undefined
 ): Promise<string> {
-  const existingClientId = emptyToNull(formData.get("client_id"));
-  if (existingClientId) return existingClientId;
+  const existingOwnerId = emptyToNull(formData.get("owner_id"));
+  if (existingOwnerId) return existingOwnerId;
 
-  const newClientName = emptyToNull(formData.get("new_client_name"));
-  if (!newClientName) {
-    throw new Error("Select an existing client or enter a new client's name.");
+  const newOwnerName = emptyToNull(formData.get("new_owner_name"));
+  if (!newOwnerName) {
+    throw new Error("Select an existing owner or enter a new owner's name.");
   }
 
   const { data, error } = await supabase
-    .from("clients")
+    .from("owners")
     .insert({
-      name: newClientName,
-      phone: emptyToNull(formData.get("new_client_phone")),
-      email: emptyToNull(formData.get("new_client_email")),
+      name: newOwnerName,
+      mobile: emptyToNull(formData.get("new_owner_mobile")),
+      email: emptyToNull(formData.get("new_owner_email")),
       created_by: userId,
     })
     .select("id")
@@ -91,16 +95,22 @@ export async function createPet(formData: FormData) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const clientId = await resolveClientId(supabase, formData, user?.id);
+  const ownerId = await resolveOwnerId(supabase, formData, user?.id);
 
   const { data, error } = await supabase
     .from("pets")
     .insert({
-      client_id: clientId,
+      owner_id: ownerId,
       name: String(formData.get("name") ?? "").trim(),
-      species: String(formData.get("species") ?? "dog"),
+      species: String(formData.get("species") ?? "Dog"),
       breed: emptyToNull(formData.get("breed")),
-      color: emptyToNull(formData.get("color")),
+      sex: emptyToNull(formData.get("sex")),
+      dob: emptyToNull(formData.get("dob")),
+      colour: emptyToNull(formData.get("colour")),
+      weight: numberOrNull(formData.get("weight")),
+      microchip: emptyToNull(formData.get("microchip")),
+      allergies: emptyToNull(formData.get("allergies")),
+      alerts: emptyToNull(formData.get("alerts")),
       notes: emptyToNull(formData.get("notes")),
       created_by: user?.id,
     })
@@ -110,7 +120,7 @@ export async function createPet(formData: FormData) {
   if (error) throw new Error(error.message);
 
   revalidatePath("/pets");
-  revalidatePath("/clients");
+  revalidatePath("/owners");
   redirect(`/pets/${data.id}`);
 }
 
@@ -121,10 +131,17 @@ export async function updatePet(petId: string, formData: FormData) {
     .from("pets")
     .update({
       name: String(formData.get("name") ?? "").trim(),
-      species: String(formData.get("species") ?? "dog"),
+      species: String(formData.get("species") ?? "Dog"),
       breed: emptyToNull(formData.get("breed")),
-      color: emptyToNull(formData.get("color")),
+      sex: emptyToNull(formData.get("sex")),
+      dob: emptyToNull(formData.get("dob")),
+      colour: emptyToNull(formData.get("colour")),
+      weight: numberOrNull(formData.get("weight")),
+      microchip: emptyToNull(formData.get("microchip")),
+      allergies: emptyToNull(formData.get("allergies")),
+      alerts: emptyToNull(formData.get("alerts")),
       notes: emptyToNull(formData.get("notes")),
+      active: formData.get("active") === "on",
     })
     .eq("id", petId);
 
@@ -149,17 +166,39 @@ export async function addVisit(petId: string, formData: FormData) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { error } = await supabase.from("visits").insert({
+  const { error: visitError } = await supabase.from("visits").insert({
     pet_id: petId,
-    visit_type: String(formData.get("visit_type") ?? "grooming") as VisitType,
+    visit_type: String(formData.get("visit_type") ?? "consultation") as VisitType,
     visit_date: String(formData.get("visit_date") ?? new Date().toISOString().slice(0, 10)),
+    staff: emptyToNull(formData.get("staff")),
+    amount: numberOrNull(formData.get("amount")),
+    purpose: emptyToNull(formData.get("purpose")),
+    findings: emptyToNull(formData.get("findings")),
+    treatment: emptyToNull(formData.get("treatment")),
+    next_action: emptyToNull(formData.get("next_action")),
     notes: emptyToNull(formData.get("notes")),
     created_by: user?.id,
   });
 
-  if (error) throw new Error(error.message);
+  if (visitError) throw new Error(visitError.message);
+
+  const reminderType = emptyToNull(formData.get("reminder_type"));
+  const reminderDue = emptyToNull(formData.get("reminder_due"));
+  if (reminderType && reminderDue) {
+    const { error: reminderError } = await supabase.from("reminders").insert({
+      pet_id: petId,
+      reminder_type: reminderType as ReminderType,
+      title: emptyToNull(formData.get("reminder_title")) ?? reminderType,
+      due_date: reminderDue,
+      assigned_to: emptyToNull(formData.get("reminder_assigned")),
+      notes: emptyToNull(formData.get("reminder_notes")),
+      created_by: user?.id,
+    });
+    if (reminderError) throw new Error(reminderError.message);
+  }
 
   revalidatePath(`/pets/${petId}`);
+  revalidatePath("/");
 }
 
 export async function addReminder(petId: string, formData: FormData) {
@@ -168,10 +207,14 @@ export async function addReminder(petId: string, formData: FormData) {
     data: { user },
   } = await supabase.auth.getUser();
 
+  const reminderType = String(formData.get("reminder_type")) as ReminderType;
+
   const { error } = await supabase.from("reminders").insert({
     pet_id: petId,
-    reminder_type: String(formData.get("reminder_type")) as ReminderType,
+    reminder_type: reminderType,
+    title: emptyToNull(formData.get("title")) ?? reminderType,
     due_date: String(formData.get("due_date")),
+    assigned_to: emptyToNull(formData.get("assigned_to")),
     notes: emptyToNull(formData.get("notes")),
     created_by: user?.id,
   });
@@ -180,6 +223,20 @@ export async function addReminder(petId: string, formData: FormData) {
 
   revalidatePath(`/pets/${petId}`);
   revalidatePath("/");
+}
+
+export async function markReminderContacted(reminderId: string, petId: string) {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("reminders")
+    .update({ contacted_at: new Date().toISOString() })
+    .eq("id", reminderId);
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath(`/pets/${petId}`);
+  revalidatePath("/");
+  revalidatePath("/reminders");
 }
 
 export async function completeReminder(reminderId: string, petId: string) {
@@ -193,6 +250,7 @@ export async function completeReminder(reminderId: string, petId: string) {
 
   revalidatePath(`/pets/${petId}`);
   revalidatePath("/");
+  revalidatePath("/reminders");
 }
 
 export async function deleteReminder(reminderId: string, petId: string) {
@@ -201,9 +259,17 @@ export async function deleteReminder(reminderId: string, petId: string) {
   if (error) throw new Error(error.message);
   revalidatePath(`/pets/${petId}`);
   revalidatePath("/");
+  revalidatePath("/reminders");
 }
 
 function emptyToNull(value: FormDataEntryValue | null): string | null {
   const str = String(value ?? "").trim();
   return str.length ? str : null;
+}
+
+function numberOrNull(value: FormDataEntryValue | null): number | null {
+  const str = String(value ?? "").trim();
+  if (!str.length) return null;
+  const n = Number(str);
+  return Number.isFinite(n) ? n : null;
 }

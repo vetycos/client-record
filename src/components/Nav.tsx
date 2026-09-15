@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 export default function Nav() {
@@ -10,13 +10,6 @@ export default function Nav() {
 
   if (pathname === "/login") return null;
 
-  const linkClass = (href: string) =>
-    `rounded-lg px-3 py-2 text-sm font-medium ${
-      pathname === href || (href !== "/" && pathname.startsWith(href))
-        ? "bg-brand-500 text-white"
-        : "text-gray-600 hover:bg-brand-50"
-    }`;
-
   async function signOut() {
     const supabase = createClient();
     await supabase.auth.signOut();
@@ -24,29 +17,52 @@ export default function Nav() {
     router.refresh();
   }
 
+  function handleSearch(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const q = (form.elements.namedItem("q") as HTMLInputElement).value.trim();
+    if (q) router.push(`/search?q=${encodeURIComponent(q)}`);
+  }
+
   return (
-    <header className="sticky top-0 z-10 border-b border-gray-200 bg-white/90 backdrop-blur">
-      <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
-        <Link href="/" className="text-lg font-bold text-brand-700">
-          🐾 Vetycos
+    <header className="sticky top-0 z-10 bg-brand-700 text-white">
+      <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-3 px-4 py-3">
+        <Link href="/" className="text-lg font-extrabold tracking-wide">
+          VETYCOS
         </Link>
-        <nav className="flex items-center gap-1">
-          <Link href="/" className={linkClass("/")}>
+        <nav className="flex flex-wrap items-center gap-1">
+          <Link href="/" className="rounded px-2 py-1 text-sm font-bold hover:bg-white/10">
             Dashboard
           </Link>
-          <Link href="/clients" className={linkClass("/clients")}>
-            Clients
+          <Link href="/owners" className="rounded px-2 py-1 text-sm font-bold hover:bg-white/10">
+            Owners
           </Link>
-          <Link href="/pets" className={linkClass("/pets")}>
+          <Link href="/pets" className="rounded px-2 py-1 text-sm font-bold hover:bg-white/10">
             Pets
           </Link>
-          <button
-            onClick={signOut}
-            className="rounded-lg px-3 py-2 text-sm font-medium text-gray-500 hover:bg-gray-100"
-          >
-            Sign out
-          </button>
+          <Link href="/reminders" className="rounded px-2 py-1 text-sm font-bold hover:bg-white/10">
+            Reminders
+          </Link>
+          <Link href="/owners/new" className="rounded px-2 py-1 text-sm font-bold hover:bg-white/10">
+            + Owner
+          </Link>
+          <Link href="/pets/new" className="rounded px-2 py-1 text-sm font-bold hover:bg-white/10">
+            + Pet
+          </Link>
         </nav>
+        <form onSubmit={handleSearch} className="ml-auto flex-1 sm:flex-none">
+          <input
+            name="q"
+            placeholder="Search pet, owner, mobile, ID"
+            className="w-full rounded-md border-0 px-3 py-1.5 text-sm text-gray-900 sm:w-64"
+          />
+        </form>
+        <button
+          onClick={signOut}
+          className="rounded px-2 py-1 text-sm font-bold text-white/80 hover:bg-white/10"
+        >
+          Sign out
+        </button>
       </div>
     </header>
   );

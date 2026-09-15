@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import type { PetWithClient } from "@/lib/types";
+import type { PetWithOwner } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -8,51 +8,72 @@ export default async function PetsPage() {
   const supabase = await createClient();
   const { data: pets, error } = await supabase
     .from("pets")
-    .select("*, clients(*)")
+    .select("*, owners(*)")
     .order("name", { ascending: true });
 
   if (error) {
     return <p className="text-red-600">Failed to load pets: {error.message}</p>;
   }
 
-  const list = (pets ?? []) as unknown as PetWithClient[];
+  const list = (pets ?? []) as unknown as PetWithOwner[];
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-brand-700">Pets</h1>
+        <div>
+          <h1 className="text-2xl font-extrabold text-brand-700">Pets</h1>
+          <p className="text-sm text-gray-500">Pet master database</p>
+        </div>
         <Link href="/pets/new" className="btn-primary">
-          + Add Pet
+          + New Pet
         </Link>
       </div>
 
-      {list.length === 0 && (
-        <p className="card text-center text-gray-500">No pets yet. Add your first one.</p>
-      )}
-
-      <ul className="space-y-2">
-        {list.map((pet) => (
-          <li key={pet.id}>
-            <Link href={`/pets/${pet.id}`} className="card block hover:border-brand-400">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-semibold text-gray-800">
-                    {pet.name} <span className="font-normal text-gray-400">{pet.code}</span>
-                  </p>
-                  <p className="text-sm text-gray-500">
-                    {pet.species}
-                    {pet.breed ? ` · ${pet.breed}` : ""} · Client: {pet.clients?.name}{" "}
-                    <span className="text-gray-400">{pet.clients?.code}</span>
-                  </p>
-                </div>
-                {pet.clients?.phone && (
-                  <span className="text-sm text-gray-400">{pet.clients.phone}</span>
-                )}
-              </div>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <div className="card overflow-x-auto">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Pet ID</th>
+              <th>Pet</th>
+              <th>Owner</th>
+              <th>Species/Breed</th>
+              <th>Weight</th>
+              <th>Alerts</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.map((pet) => (
+              <tr key={pet.id}>
+                <td>{pet.code}</td>
+                <td className="font-bold">{pet.name}</td>
+                <td>
+                  {pet.owners?.name}
+                  <br />
+                  <span className="text-xs text-gray-400">{pet.owners?.mobile}</span>
+                </td>
+                <td>
+                  {pet.species} / {pet.breed}
+                </td>
+                <td>{pet.weight ? `${pet.weight} kg` : "—"}</td>
+                <td>{pet.allergies || pet.alerts || "—"}</td>
+                <td>
+                  <Link href={`/pets/${pet.id}`} className="btn-secondary">
+                    Open
+                  </Link>
+                </td>
+              </tr>
+            ))}
+            {list.length === 0 && (
+              <tr>
+                <td colSpan={7} className="py-6 text-center text-gray-500">
+                  No pets found.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

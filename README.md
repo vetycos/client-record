@@ -27,11 +27,11 @@ Total cost to run: **$0/month** on the free tiers, unless the business grows a l
    (save it somewhere safe — you likely won't need it again, but keep it).
 3. Once the project is ready, open **SQL Editor** in the left sidebar, click
    **New query**, paste the entire contents of [`supabase/schema.sql`](./supabase/schema.sql)
-   from this repo, and click **Run**. This creates the tables for clients, pets,
+   from this repo, and click **Run**. This creates the tables for owners, pets,
    visits, and reminders.
 
    If you already set up an earlier version of this app and have real data in it,
-   run [`supabase/migrations/002_clients_and_codes.sql`](./supabase/migrations/002_clients_and_codes.sql)
+   run [`supabase/migrations/002_owners_and_codes.sql`](./supabase/migrations/002_owners_and_codes.sql)
    instead — it upgrades your existing tables in place without losing data.
 4. Go to **Authentication → Users** and click **Add user** to create your own login
    (the email/password you'll use to sign in to the site). You can add more staff
@@ -68,26 +68,27 @@ Then open http://localhost:3000.
 
 ## What the app does
 
-- **Clients** — each customer gets their own record with a short reference code
-  (e.g. `C-0001`), name, phone, and email. One client can have multiple pets.
-- **Pets** — each pet gets its own reference code (e.g. `P-0001`), linked to a
-  client, with name, species, breed, and color.
-- **Visit history** — log grooming or consultation visits with notes and dates.
-- **Reminders** — set due dates per pet for:
-  - Vaccination
-  - Deworming
-  - Tick & flea treatment
-  - Follow-up
-  - Next grooming due date
-- **Dashboard** — the home page shows quick stats (total clients, total pets,
-  overdue reminders, reminders due soon) plus every pending reminder across all
-  pets, grouped into *Overdue*, *Due in the next 7 days*, and *Upcoming*, so
-  nothing slips through. Mark a reminder done with one click; add the next one
-  whenever you like (e.g. after a grooming visit, add the next grooming
-  reminder for 6-8 weeks out).
+- **Owners** — each customer gets their own record with a short reference code
+  (e.g. `OWN-00001`), name, mobile, WhatsApp, email, and address. One owner can
+  have multiple pets.
+- **Pets** — each pet gets its own reference code (e.g. `PET-00001`), linked to
+  an owner, with species, breed, sex, DOB, colour, weight, microchip, allergies,
+  and medical alerts.
+- **Visit & service history** — log consultations, grooming, vaccinations,
+  deworming, tick/flea treatment, surgery, follow-ups, home visits, or pick &
+  drop, with staff, amount charged, purpose, findings, and treatment notes. A
+  visit can create a follow-up reminder in the same step.
+- **Reminders** — set due dates per pet for vaccination, deworming, tick/flea
+  treatment, follow-up, or next grooming. Each reminder can be marked
+  *Contacted* (owner reached out to) and then *Complete*.
+- **Dashboard** ("Command Centre") — quick stats (owners, active pets, visits
+  today, due today, overdue, due in the next 7 days) plus an "Attention
+  Required" table of every reminder due soon, so nothing slips through.
+- **Search** — the search box in the header finds an owner or pet by name,
+  code, mobile, breed, or microchip number.
 
 ## Data permanence & backups
 
 Data lives in Supabase's managed Postgres database, which is durable and
 backed up by Supabase. Only signed-in users can read or write data (enforced by
-Postgres row-level security), so client and pet records aren't publicly exposed.
+Postgres row-level security), so owner and pet records aren't publicly exposed.

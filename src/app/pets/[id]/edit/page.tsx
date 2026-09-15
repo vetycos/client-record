@@ -19,8 +19,8 @@ export default async function EditPetPage({ params }: { params: Promise<{ id: st
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold text-brand-700">Edit {typedPet.name}</h1>
-      <PetForm pet={typedPet} clients={[]} action={boundUpdate} submitLabel="Save Changes" />
+      <h1 className="text-2xl font-extrabold text-brand-700">Edit {typedPet.name}</h1>
+      <PetForm pet={typedPet} owners={[]} action={boundUpdate} submitLabel="Save Changes" />
       <form action={boundDelete}>
         <button type="submit" className="text-sm text-red-500 hover:underline">
           Delete this pet and all their records
