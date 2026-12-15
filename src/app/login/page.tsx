@@ -1,68 +1,29 @@
-"use client";
+import { redirect } from "next/navigation";
+import { one } from "@/server/db";
+import { getUser } from "@/server/auth";
+import LoginForm from "./LoginForm";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+export const metadata = { title: "Sign in" };
 
-export default function LoginPage() {
-  const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setLoading(true);
-    setError(null);
-    const supabase = createClient();
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    setLoading(false);
-    if (error) {
-      setError(error.message);
-      return;
-    }
-    router.push("/");
-    router.refresh();
-  }
-
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+  if (await getUser()) redirect("/");
+  const users = await one<{ n: number }>("select count(*)::int as n from vc.users");
+  if (users!.n === 0) redirect("/setup");
+  const { next } = await searchParams;
   return (
-    <div className="flex min-h-[80vh] items-center justify-center">
-      <form onSubmit={handleSubmit} className="card w-full max-w-sm space-y-4">
-        <div className="text-center">
-          <div className="text-3xl">🐾</div>
-          <h1 className="text-xl font-bold text-brand-700">Vetycos</h1>
-          <p className="text-sm text-gray-500">Sign in to manage client records</p>
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-navy-900 via-navy-800 to-teal-900 p-4">
+      <div className="w-full max-w-sm">
+        <div className="mb-6 text-center text-white">
+          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-500 text-2xl font-black text-navy-900">V</div>
+          <div className="text-2xl font-extrabold tracking-[0.2em]">VETYCOS</div>
+          <div className="text-xs font-semibold tracking-[0.35em] text-teal-300">CLOUD</div>
         </div>
-        {error && (
-          <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
-        )}
-        <div>
-          <label htmlFor="email">Email</label>
-          <input
-            id="email"
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoComplete="email"
-          />
+        <div className="card p-6">
+          <h1 className="mb-4 text-lg font-bold text-navy-800">Sign in</h1>
+          <LoginForm next={next ?? "/"} />
         </div>
-        <div>
-          <label htmlFor="password">Password</label>
-          <input
-            id="password"
-            type="password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="current-password"
-          />
-        </div>
-        <button type="submit" disabled={loading} className="btn-primary w-full">
-          {loading ? "Signing in..." : "Sign in"}
-        </button>
-      </form>
+        <p className="mt-4 text-center text-xs text-navy-200">Shastri Nagar · Marble Market · Jammu</p>
+      </div>
     </div>
   );
 }

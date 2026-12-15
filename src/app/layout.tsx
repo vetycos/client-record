@@ -1,19 +1,16 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
-import Nav from "@/components/Nav";
 
 export const metadata: Metadata = {
-  title: "Vetycos Client Record",
-  description: "Pet grooming & consultation client records and reminders for Vetycos",
+  title: { default: "VETYCOS CLOUD", template: "%s · VETYCOS CLOUD" },
+  description: "Veterinary clinic management for Vetycos, Jammu",
 };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#0f2445" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body>
-        <Nav />
-        <main className="mx-auto max-w-5xl px-4 py-6">{children}</main>
-      </body>
+    <html lang="en-IN">
+      <body>{children}</body>
     </html>
   );
 }
