@@ -88,9 +88,7 @@ export const getUser = cache(async (): Promise<SessionUser | null> => {
 export async function requireUser(perm?: Permission): Promise<SessionUser> {
   const user = await getUser();
   if (!user) redirect("/login");
-  if (perm && !can(user.role, perm)) {
-    throw new Error(`Access denied: your role (${user.role}) does not have the "${perm}" permission.`);
-  }
+  if (perm && !can(user.role, perm)) redirect(`/denied?p=${encodeURIComponent(perm)}`);
   return user;
 }
 
