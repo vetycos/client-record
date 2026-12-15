@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 import { requireUser, hasPerm } from "@/server/auth";
 import { q, one } from "@/server/db";
 import { Card, Empty, KV, PageHeader, StatusBadge } from "@/components/ui";
-import { UploadForm, ReminderForm, ConfirmButton } from "@/components/SmallForms";
-import { uploadDocumentAction, addReminderAction, deleteDocumentAction } from "@/app/actions/clients";
+import { UploadForm, ReminderForm, ConfirmButton, ArchiveDocumentButton } from "@/components/SmallForms";
+import { uploadDocumentAction, addReminderAction, deleteDocumentAction, restoreDocumentAction } from "@/app/actions/clients";
 import { ageFromDob, fmtDate, fmtDateTime, inr, label, telHref, waHref } from "@/lib/format";
 import { REMINDER_TYPE_LABELS, type ReminderType } from "@/lib/constants";
 
@@ -19,6 +19,7 @@ export default async function PetPage({ params }: { params: Promise<{ id: string
 
   const [visits, vacc, dew, tf, groom, reminders, docs, appts, charged] = await Promise.all([
     q<any>(`select v.*, b.name branch, i.invoice_no, i.status inv_status,
+              (select count(*)::int from vc.record_revisions r where r.table_name = 'visits' and r.record_id = v.id::text) revisions,
               (select coalesce(sum(line_total),0) from vc.invoice_items ii where ii.invoice_id = v.invoice_id and coalesce(ii.pet_id, i.pet_id) = v.pet_id) charged
               from vc.visits v left join vc.branches b on b.id = v.branch_id left join vc.invoices i on i.id = v.invoice_id
              where v.pet_id = $1 order by v.visit_at desc`, [id]),
@@ -27,11 +28,14 @@ export default async function PetPage({ params }: { params: Promise<{ id: string
     q<any>(`select * from vc.tick_flea_treatments where pet_id = $1 order by given_on desc`, [id]),
     q<any>(`select * from vc.groomings where pet_id = $1 order by groomed_on desc`, [id]),
     q<any>(`select * from vc.reminders where pet_id = $1 and status = 'open' order by due_date`, [id]),
-    q<any>(`select id, kind, title, filename, mime, size_bytes, created_at, visit_id from vc.documents where pet_id = $1 order by created_at desc`, [id]),
+    q<any>(`select d.id, d.kind, d.title, d.filename, d.mime, d.size_bytes, d.created_at, d.visit_id, d.deleted_at, d.delete_reason, u.name deleted_by_name
+              from vc.documents d left join vc.users u on u.id = d.deleted_by where d.pet_id = $1 order by d.created_at desc`, [id]),
     q<any>(`select * from vc.appointments where pet_id = $1 and status = 'scheduled' and scheduled_at >= now() order by scheduled_at limit 3`, [id]),
     one<any>(`select coalesce(sum(ii.line_total),0) total from vc.invoice_items ii join vc.invoices i on i.id = ii.invoice_id
                where i.status = 'active' and coalesce(ii.pet_id, i.pet_id) = $1`, [id]),
   ]);
+  const activeDocs = docs.filter((d) => !d.deleted_at);
+  const archivedDocs = docs.filter((d) => d.deleted_at);
   const legacyCharged = visits.reduce((s, v) => s + (v.legacy_amount ?? 0), 0);
   const firstVisit = visits[visits.length - 1];
   const doctors = [...new Set(visits.map((v) => v.doctor_name).filter(Boolean))];
@@ -41,7 +45,7 @@ export default async function PetPage({ params }: { params: Promise<{ id: string
     for (const r of arr) if (r.visit_id) m.set(r.visit_id, [...(m.get(r.visit_id) ?? []), r]);
     return m;
   };
-  const vV = byVisit(vacc), vD = byVisit(dew), vT = byVisit(tf), vG = byVisit(groom), vDoc = byVisit(docs);
+  const vV = byVisit(vacc), vD = byVisit(dew), vT = byVisit(tf), vG = byVisit(groom), vDoc = byVisit(activeDocs);
   // Records not linked to a visit (e.g. historical entries) also appear on the timeline.
   const loose = [
     ...vacc.filter((x) => !x.visit_id).map((x) => ({ date: x.administered_on, kind: "Vaccination (record)", text: `${x.vaccine_name}${x.batch_no ? ` · batch ${x.batch_no}` : ""}${x.next_due_date ? ` · next due ${fmtDate(x.next_due_date)}` : ""}`, by: x.administered_by_name })),
@@ -116,6 +120,7 @@ export default async function PetPage({ params }: { params: Promise<{ id: string
                         {fin && (v.charged > 0 || v.legacy_amount) && <b>{inr(v.charged || v.legacy_amount)}</b>}
                         {v.inv_status === "cancelled" && <span className="badge-gray">bill cancelled</span>}
                         {hasPerm(user, "medical.edit") && <Link className="btn-ghost btn-sm" href={`/pets/${id}/visit?id=${v.id}`}>Edit notes</Link>}
+                        {v.revisions > 0 && <Link className="btn-ghost btn-sm" href={`/pets/${id}/visits/${v.id}/history`}>History ({v.revisions})</Link>}
                       </div>
                     </div>
                     <div className="mt-1 rounded-lg border border-slate-100 bg-slate-50/60 p-3 text-sm">
@@ -189,16 +194,30 @@ export default async function PetPage({ params }: { params: Promise<{ id: string
             {hasPerm(user, "reminders") && <div className="border-t border-slate-100 p-4"><ReminderForm action={addReminderAction.bind(null, id)} /></div>}
           </Card>
           {med && (
-            <Card title={`Documents (${docs.length})`}>
+            <Card title={`Documents (${activeDocs.length})`}>
               <ul className="mb-3 space-y-1 text-sm">
-                {docs.map((d) => (
+                {activeDocs.map((d) => (
                   <li key={d.id} className="flex items-center justify-between gap-2">
                     <a className="link truncate" href={`/api/documents/${d.id}`} target="_blank">{d.title || d.filename}</a>
                     <span className="flex items-center gap-1 text-xs text-slate-400">{label(d.kind)} · {fmtDate(d.created_at)}
-                      {hasPerm(user, "medical.edit") && <ConfirmButton action={deleteDocumentAction.bind(null, d.id, id)} label="✕" confirm="Delete this document?" />}</span>
+                      {hasPerm(user, "medical.edit") && <ArchiveDocumentButton action={deleteDocumentAction.bind(null, d.id, id)} />}</span>
                   </li>
                 ))}
               </ul>
+              {user.role === "admin" && archivedDocs.length > 0 && (
+                <details className="mb-3 rounded-md border border-slate-200 p-2 text-sm">
+                  <summary className="cursor-pointer text-slate-600">Removed documents ({archivedDocs.length}) — kept, restorable</summary>
+                  <ul className="mt-2 space-y-1">
+                    {archivedDocs.map((d) => (
+                      <li key={d.id} className="flex items-center justify-between gap-2">
+                        <span className="truncate"><a className="link" href={`/api/documents/${d.id}`} target="_blank">{d.title || d.filename}</a>
+                          <span className="block text-xs text-slate-400">Removed {fmtDate(d.deleted_at)}{d.deleted_by_name ? ` by ${d.deleted_by_name}` : ""} · {d.delete_reason}</span></span>
+                        <ConfirmButton action={restoreDocumentAction.bind(null, d.id)} label="Restore" className="btn-secondary btn-sm" />
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
               {hasPerm(user, "pets.edit") && <UploadForm action={uploadDocumentAction.bind(null, id)} visits={visits.slice(0, 20).map((v) => ({ id: v.id, label: `${fmtDate(v.visit_at)} · ${label(v.visit_type)}` }))} />}
             </Card>
           )}

@@ -2,6 +2,7 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { safeNext } from "@/lib/safe-redirect";
 import { one, q, tx } from "@/server/db";
 import { BRANCH_COOKIE, createSession, destroySession, getUser, requireUser, verifyPassword, hashPassword } from "@/server/auth";
 import { audit } from "@/server/audit";
@@ -33,7 +34,7 @@ export async function loginAction(_: ActionState, fd: FormData): Promise<ActionS
   await q("update vc.users set failed_logins = 0, locked_until = null, last_login_at = now() where id = $1", [u.id]);
   await createSession(u.id);
   await audit(undefined, { id: u.id, name: u.name }, "login", "user", u.id, null);
-  redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/");
+  redirect(safeNext(next));
 }
 
 export async function logoutAction() {

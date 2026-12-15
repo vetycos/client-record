@@ -8,6 +8,8 @@ import { saveVisit } from "@/server/domain/clinical";
 import { createManualReminder } from "@/server/domain/reminders";
 import { audit } from "@/server/audit";
 import { AppError } from "@/server/domain/common";
+import { uploadDocument, archiveDocument, restoreDocument } from "@/server/domain/documents";
+import { checkUpload } from "@/lib/limits";
 
 function clientFrom(fd: FormData): ClientInput {
   return {
@@ -122,42 +124,35 @@ export async function addReminderAction(petId: string, _: ActionState, fd: FormD
   });
 }
 
-const MAX_UPLOAD = 5 * 1024 * 1024;
-const ALLOWED = /^(image\/(jpeg|png|webp|gif|heic)|application\/pdf)$/;
-
 export async function uploadDocumentAction(petId: string, _: ActionState, fd: FormData): Promise<ActionState> {
   return run(async () => {
     const u = await requireUser("pets.edit");
     const file = fd.get("file");
     if (!(file instanceof File) || file.size === 0) throw new AppError("Choose a file to upload.");
-    if (file.size > MAX_UPLOAD) throw new AppError("File is larger than 5 MB.");
-    if (!ALLOWED.test(file.type)) throw new AppError("Only images (JPG/PNG/WEBP/HEIC) and PDF files are allowed.");
-    const kind = fv.s(fd, "kind") ?? "other";
-    const pet = await one<{ client_id: string }>("select client_id from vc.pets where id = $1", [petId]);
-    if (!pet) throw new AppError("Pet not found.");
-    const buf = Buffer.from(await file.arrayBuffer());
-    await tx(async (db) => {
-      const d = await one<{ id: string }>(
-        `insert into vc.documents (client_id, pet_id, visit_id, kind, title, filename, mime, size_bytes, data, uploaded_by)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id`,
-        [pet.client_id, petId, fv.s(fd, "visit_id"), kind, fv.s(fd, "title"), file.name.slice(0, 200), file.type, file.size, buf, u.id],
-        db
-      );
-      if (kind === "pet_photo") await q("update vc.pets set photo_doc_id = $2 where id = $1", [petId, d!.id], db);
-      await audit(db, u, "upload", "document", d!.id, { pet_id: petId, kind, filename: file.name, size: file.size });
-    });
+    const err = checkUpload("document", file, null);
+    if (err) throw new AppError(err);
+    const data = Buffer.from(await file.arrayBuffer());
+    await tx((db) => uploadDocument(db, actorOf(u), {
+      petId, visitId: fv.s(fd, "visit_id"), kind: fv.s(fd, "kind") ?? "other", title: fv.s(fd, "title"),
+      filename: file.name, declaredType: file.type, data,
+    }));
     return { message: "Uploaded." };
   });
 }
 
-export async function deleteDocumentAction(docId: string, petId: string, _: ActionState, __: FormData): Promise<ActionState> {
+/** Removes a document from the pet's file by archiving it (never a hard delete). */
+export async function deleteDocumentAction(docId: string, petId: string, _: ActionState, fd: FormData): Promise<ActionState> {
   return run(async () => {
     const u = await requireUser("medical.edit");
-    await tx(async (db) => {
-      await q("update vc.pets set photo_doc_id = null where photo_doc_id = $1", [docId], db);
-      await q("delete from vc.documents where id = $1 and pet_id = $2", [docId, petId], db);
-      await audit(db, u, "delete", "document", docId, { pet_id: petId });
-    });
-    return { message: "Document removed." };
+    await tx((db) => archiveDocument(db, actorOf(u), docId, petId, fv.s(fd, "reason") ?? ""));
+    return { message: "Document removed from the file (archived; an administrator can restore it)." };
+  });
+}
+
+export async function restoreDocumentAction(docId: string, _: ActionState, __: FormData): Promise<ActionState> {
+  return run(async () => {
+    const u = await requireUser("medical.edit");
+    await tx((db) => restoreDocument(db, actorOf(u), docId));
+    return { message: "Document restored." };
   });
 }

@@ -1,6 +1,6 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { resetTestDb, makeActors, pool, tx, one, q } from "./helpers";
+import { resetTestDb, makeActors, endPools, tx, one, q } from "./helpers";
 import { createClient, createPet, mergeClients } from "../src/server/domain/clients";
 import { createInvoice, addPayment, cancelInvoice, refundPayment } from "../src/server/domain/billing";
 import { recordPurchase, transferStock, adjustStock } from "../src/server/domain/stock";
@@ -55,7 +55,7 @@ before(async () => {
   ]}));
 });
 
-after(async () => { await pool().end(); });
+after(async () => { await endPools(); });
 
 test("batch-tracked purchase requires batch and expiry", async () => {
   await assert.rejects(tx(async (db) => recordPurchase(db, A.inventory, { branchId: SN, supplierId: null, supplierInvoiceNo: null, purchaseDate: "2026-12-01", notes: null,

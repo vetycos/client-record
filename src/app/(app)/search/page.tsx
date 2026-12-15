@@ -18,7 +18,7 @@ export default async function SearchPage({ searchParams }: { searchParams: SP })
     searchPets(term, null, 25),
     hasPerm(user, "billing.view")
       ? q<any>(`select i.id, i.invoice_no, i.invoice_date, i.total, i.status, i.payment_status, c.name client
-                 from vc.invoices i left join vc.clients c on c.id = i.client_id where i.invoice_no ilike '%' || $1 || '%' order by i.invoice_at desc limit 10`, [term.trim()])
+                 from vc.invoices i left join vc.clients c on c.id = i.client_id where i.invoice_no ilike '%' || $1 || '%' and i.branch_id = any($2::int[]) order by i.invoice_at desc limit 10`, [term.trim(), user.branchIds])
       : Promise.resolve([]),
   ]);
   if (clients.length === 1 && pets.length <= 1 && invoices.length === 0) redirect(`/clients/${clients[0].id}`);

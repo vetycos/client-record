@@ -2,7 +2,8 @@
 const nextConfig = {
   serverExternalPackages: ["pg", "exceljs", "bcryptjs"],
   experimental: {
-    serverActions: { bodySizeLimit: "6mb" },
+    // Vercel Functions accept at most 4.5 MB per request; see src/lib/limits.ts.
+    serverActions: { bodySizeLimit: 4_450_000 },
   },
 };
 

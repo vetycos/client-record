@@ -102,6 +102,10 @@ export async function mergeClients(db: Db, actor: Actor, keepId: string, dupId: 
   ]);
   if (!keep || !dup) throw new AppError("Client not found.");
   if (keep.merged_into || dup.merged_into) throw new AppError("One of these clients was already merged.");
+  // Invoices of branches the user cannot see would otherwise stay behind on the duplicate.
+  const invBranches = (await one<{ b: number[] }>("select vc.client_invoice_branches($1) b", [dupId], db))!.b;
+  if (invBranches.some((b) => !actor.branchIds.includes(b)))
+    throw new AppError("The duplicate client has invoices at a branch you do not have access to. Ask an administrator to merge these records.", "forbidden");
   const moved: Record<string, number> = {};
   for (const t of ["pets", "invoices", "visits", "reminders", "appointments", "documents", "vaccinations", "dewormings", "tick_flea_treatments", "groomings"]) {
     const r = await (db as any).query(`update vc.${t} set client_id = $1 where client_id = $2`, [keepId, dupId]);

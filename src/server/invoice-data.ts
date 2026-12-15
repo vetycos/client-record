@@ -2,7 +2,8 @@ import "server-only";
 import { q, one } from "./db";
 import { getClinicSettings } from "./queries";
 
-export async function loadInvoice(id: string) {
+/** Loads an invoice only if it belongs to one of the given branches (also enforced by RLS). */
+export async function loadInvoice(id: string, branchIds: number[]) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const inv = await one<any>(
     `select i.*, b.name branch, b.code branch_code, b.address branch_address, b.phone branch_phone, b.email branch_email,
@@ -10,7 +11,7 @@ export async function loadInvoice(id: string) {
             u.name created_by_name, cu.name cancelled_by_name, au.name authorized_by_name
        from vc.invoices i join vc.branches b on b.id = i.branch_id left join vc.clients c on c.id = i.client_id left join vc.pets p on p.id = i.pet_id
        left join vc.users u on u.id = i.created_by left join vc.users cu on cu.id = i.cancelled_by left join vc.users au on au.id = i.cancel_authorized_by
-      where i.id = $1`, [id]);
+      where i.id = $1 and i.branch_id = any($2::int[])`, [id, branchIds]);
   if (!inv) return null;
   const [items, payments, clinic] = await Promise.all([
     q<any>(`select ii.*, d.name doctor, p.name pet_name,

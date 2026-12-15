@@ -1,7 +1,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import ExcelJS from "exceljs";
-import { resetTestDb, makeActors, pool, tx, one, q } from "./helpers";
+import { resetTestDb, makeActors, endPools, tx, one, q } from "./helpers";
 import { parseUpload, guessMapping, analyze, summarize, commitImport, parseDate } from "../src/server/domain/import";
 import { createClient } from "../src/server/domain/clients";
 import { updateUser, saveService, saveProtocol, savePreset } from "../src/server/domain/settings";
@@ -13,7 +13,7 @@ before(async () => {
   await resetTestDb();
   A = await makeActors();
 });
-after(async () => { await pool().end(); });
+after(async () => { await endPools(); });
 
 async function upload(kind: "clients_pets" | "products_stock" | "sales", name: string, data: Buffer, branchId: number | null) {
   const { headers, rows } = await parseUpload(name, data);

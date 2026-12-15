@@ -4,6 +4,7 @@ import { toXlsx, toCsv, toPdf } from "@/server/export";
 import { backupTables } from "@/server/backup";
 import { getClinicSettings } from "@/server/queries";
 import { audit } from "@/server/audit";
+import { asSystem } from "@/server/db";
 import { todayIST } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +27,8 @@ export async function GET(req: Request) {
 
   if (sp.report === "full_backup") {
     if (!hasPerm(user, "backup")) return new Response("Only administrators can download a full backup.", { status: 403 });
-    const tables = await backupTables();
+    // Administrators only (checked above): a complete copy of every branch, including inactive ones.
+    const tables = await asSystem(() => backupTables());
     await audit(undefined, user, "export", "full_backup", null, { format, tables: tables.length, rows: tables.reduce((s, t) => s + t.rows.length, 0) });
     if (format === "json") {
       const body = JSON.stringify({ app: "vetycos-cloud", exported_at: new Date().toISOString(), tables: Object.fromEntries(tables.map((t) => [t.title, t.rows])) });

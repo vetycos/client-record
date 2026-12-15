@@ -4,7 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createHash, randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
-import { one, q } from "./db";
+import { asSystem, one, q, setContextResolver } from "./db";
 import { can, type Permission, type Role } from "@/lib/permissions";
 
 export const SESSION_COOKIE = "vc_session";
@@ -61,10 +61,16 @@ export async function destroySession() {
 }
 
 /** Current signed-in user (memoised per request), or null. */
+// Authentication lookups run without row-level restrictions (they establish
+// the restrictions); everything else runs in the user's branch context.
 export const getUser = cache(async (): Promise<SessionUser | null> => {
   const jar = await cookies();
   const token = jar.get(SESSION_COOKIE)?.value;
   if (!token) return null;
+  return asSystem(() => loadSessionUser(token, jar.get(BRANCH_COOKIE)?.value));
+});
+
+async function loadSessionUser(token: string, branchCookie: string | undefined): Promise<SessionUser | null> {
   const row = await one<{ id: string; email: string; name: string; role: Role; must_change_password: boolean }>(
     `select u.id, u.email, u.name, u.role, u.must_change_password
        from vc.sessions s join vc.users u on u.id = s.user_id
@@ -79,9 +85,21 @@ export const getUser = cache(async (): Promise<SessionUser | null> => {
           "select ub.branch_id from vc.user_branches ub join vc.branches b on b.id = ub.branch_id where ub.user_id = $1 and b.active order by 1",
           [row.id]
         )).map((b) => b.branch_id);
-  const selected = Number(jar.get(BRANCH_COOKIE)?.value);
+  const selected = Number(branchCookie);
   const branchId = branchIds.includes(selected) ? selected : branchIds[0] ?? 0;
   return { ...row, branchIds, branchId };
+}
+
+// Every database query made while serving a request runs with the signed-in
+// user's branches (database-level isolation; see src/server/db.ts).
+setContextResolver(async () => {
+  let user: SessionUser | null = null;
+  try {
+    user = await getUser();
+  } catch {
+    return null; // outside a request (no cookies available): no access
+  }
+  return user ? { kind: "user", userId: user.id, branchIds: user.branchIds } : null;
 });
 
 /** Require a signed-in user (and optionally a permission). Use in pages and actions. */

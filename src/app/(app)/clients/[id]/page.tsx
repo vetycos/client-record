@@ -22,10 +22,10 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
               (select max(visit_at) from vc.visits v where v.pet_id = p.id) last_visit from vc.pets p where client_id = $1 order by p.active desc, p.name`, [id]),
     one<any>(`select (select count(*)::int from vc.visits where client_id = $1) visits,
                      (select max(visit_at) from vc.visits where client_id = $1) last_visit,
-                     (select coalesce(sum(total - refunded),0) from vc.invoices where client_id = $1 and status = 'active') spent,
-                     (select coalesce(sum(balance),0) from vc.invoices where client_id = $1 and status = 'active') due`, [id]),
+                     (select coalesce(sum(total - refunded),0) from vc.invoices where client_id = $1 and status = 'active' and branch_id = any($2::int[])) spent,
+                     (select coalesce(sum(balance),0) from vc.invoices where client_id = $1 and status = 'active' and branch_id = any($2::int[])) due`, [id, user.branchIds]),
     fin ? q<any>(`select i.*, b.name branch, p.name pet from vc.invoices i join vc.branches b on b.id = i.branch_id left join vc.pets p on p.id = i.pet_id
-                  where i.client_id = $1 order by i.invoice_at desc limit 100`, [id]) : Promise.resolve([]),
+                  where i.client_id = $1 and i.branch_id = any($2::int[]) order by i.invoice_at desc limit 100`, [id, user.branchIds]) : Promise.resolve([]),
     q<any>(`select r.*, p.name pet from vc.reminders r join vc.pets p on p.id = r.pet_id where r.client_id = $1 and r.status = 'open' order by r.due_date`, [id]),
     one<any>(`select a.*, p.name pet from vc.appointments a left join vc.pets p on p.id = a.pet_id
                where a.client_id = $1 and a.status = 'scheduled' and a.scheduled_at >= now() order by a.scheduled_at limit 1`, [id]),

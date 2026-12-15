@@ -1,4 +1,5 @@
-// Applies db/migrations/*.sql in order, each once, inside a transaction.
+// Applies db/migrations/*.sql in order, each once, inside a transaction,
+// then (re)applies the idempotent privileges in db/security.sql.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pool } from "../src/server/db";
@@ -29,6 +30,16 @@ async function main() {
       break;
     } finally {
       c.release();
+    }
+  }
+  // Privileges are (re)applied on every run: idempotent, and needed after restoring a backup.
+  if (!process.exitCode) {
+    try {
+      await p.query(readFileSync(join(process.cwd(), "db", "security.sql"), "utf8"));
+      console.log("privileges and row-level security roles ensured (db/security.sql)");
+    } catch (e) {
+      console.error("FAILED db/security.sql:", (e as Error).message);
+      process.exitCode = 1;
     }
   }
   await p.end();

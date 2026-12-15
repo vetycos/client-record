@@ -2,11 +2,29 @@
 -- Everything lives in the "vc" schema so that the legacy public.owners /
 -- public.pets / public.visits / public.reminders tables are never modified.
 
-create extension if not exists pgcrypto;
-create extension if not exists pg_trgm;
+-- Extensions. Supabase keeps extensions in a dedicated "extensions" schema
+-- (and may already have pgcrypto installed there); plain Postgres uses public.
+-- Install into "extensions" when that schema exists, then put whichever
+-- schema actually holds pg_trgm on this migration's search_path so that the
+-- gin_trgm_ops operator class below resolves in both setups.
+do $ext$
+begin
+  if exists (select 1 from pg_namespace where nspname = 'extensions') then
+    create extension if not exists pgcrypto with schema extensions;
+    create extension if not exists pg_trgm with schema extensions;
+  else
+    create extension if not exists pgcrypto;
+    create extension if not exists pg_trgm;
+  end if;
+end
+$ext$;
 
 create schema if not exists vc;
-set search_path = vc, public;
+select set_config('search_path',
+  'vc, public' || coalesce((select ', ' || quote_ident(n.nspname)
+                             from pg_extension e join pg_namespace n on n.oid = e.extnamespace
+                            where e.extname = 'pg_trgm' and n.nspname not in ('vc', 'public')), ''),
+  true);
 
 -- Clinic "today" is always computed in Indian Standard Time.
 create or replace function vc.today() returns date language sql stable as

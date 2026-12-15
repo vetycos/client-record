@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { CheckedFileInput } from "@/components/SmallForms";
+import { MAX_UPLOAD_LABEL } from "@/lib/limits";
 import { requireUser } from "@/server/auth";
 import { q } from "@/server/db";
 import { Card, Empty, StatusBadge } from "@/components/ui";
@@ -23,7 +25,7 @@ export default async function ImportPage() {
           <div className="field"><label>What are you importing?</label>
             <select name="kind" required>{Object.entries(IMPORT_KINDS).map(([k, v]) => <option key={k} value={k}>{v.title}</option>)}</select></div>
           <div className="field"><label>Branch</label><select name="branch_id" defaultValue={user.branchId}>{branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></div>
-          <div className="field"><label>File (.xlsx or .csv, up to 5 MB)</label><input type="file" name="file" accept=".xlsx,.csv,.txt" required /></div>
+          <div className="field"><label>File (.xlsx or .csv, up to {MAX_UPLOAD_LABEL})</label><CheckedFileInput kind="import" /></div>
           <SubmitButton pendingText="Reading file…">Upload &amp; map columns</SubmitButton>
         </ActionForm>
         <div className="mt-4 space-y-2 text-xs text-slate-500">

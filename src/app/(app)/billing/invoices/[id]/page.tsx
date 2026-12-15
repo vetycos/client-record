@@ -14,7 +14,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const user = await requireUser("billing.view");
   const { id } = await params;
   const { new: isNew } = await searchParams;
-  const data = await loadInvoice(id);
+  const data = await loadInvoice(id, user.branchIds);
   if (!data) notFound();
   const { inv, items, payments } = data;
   const active = inv.status === "active";

@@ -1,6 +1,6 @@
 import { q, one, type Db } from "../db";
 import { audit } from "../audit";
-import { AppError, isDate, userName, type Actor } from "./common";
+import { AppError, assertBranch, isDate, userName, type Actor } from "./common";
 import { authorize, type Authorization } from "./authz";
 import { deductStock } from "./stock";
 import { syncReminderFromRecord, updateReminderForSource } from "./reminders";
@@ -57,6 +57,23 @@ async function ensureVisit(
     db
   );
   return v!.id;
+}
+
+/**
+ * The branch a clinical record belongs to: the billing branch when recorded
+ * against an invoice item, otherwise the branch chosen on the form. The user
+ * must have access to it, and stock can only be taken from that branch.
+ */
+function recordBranch(
+  actor: Actor,
+  item: { branch_id: number } | null,
+  requested: number | null,
+  batch: { branch_id: number } | null
+): number | null {
+  const branchId = item?.branch_id ?? requested ?? batch?.branch_id ?? null;
+  if (branchId !== null) assertBranch(actor, branchId);
+  if (batch && batch.branch_id !== branchId) throw new AppError("The selected batch is not in stock at this branch.", "forbidden");
+  return branchId;
 }
 
 async function batchInfo(db: Db, batchId: number) {
@@ -118,12 +135,13 @@ export async function recordVaccination(db: Db, actor: Actor, input: Vaccination
 
   const item = input.invoiceItemId ? await loadPendingItem(db, input.invoiceItemId, pet.id) : null;
   let batchNo = input.batchNo, expiry = input.expiryDate;
+  let vBatch: { branch_id: number } | null = null;
   if (input.batchId) {
     const b = await batchInfo(db, input.batchId);
     if (!b) throw new AppError("Selected batch not found.");
-    batchNo = b.batch_no; expiry = b.expiry_date;
+    batchNo = b.batch_no; expiry = b.expiry_date; vBatch = b;
   }
-  const branchId = item?.branch_id ?? input.branchId;
+  const branchId = recordBranch(actor, item, input.branchId, vBatch);
   const expiredOverride = await checkExpiry(db, actor, expiry, input.administeredOn, input.override, "vaccination", pet.id);
 
   let visitId = input.visitId ?? null;
@@ -192,13 +210,10 @@ async function recordTreatment(db: Db, actor: Actor, kind: "deworming" | "tick_f
   if (input.nextDueDate && input.nextDueDate <= input.givenOn) throw new AppError("Next due date must be after the treatment date.");
 
   const item = input.invoiceItemId ? await loadPendingItem(db, input.invoiceItemId, pet.id) : null;
-  const branchId = item?.branch_id ?? input.branchId;
-  let expiredOverride = false;
-  if (input.batchId) {
-    const b = await batchInfo(db, input.batchId);
-    if (!b) throw new AppError("Selected batch not found.");
-    expiredOverride = await checkExpiry(db, actor, b.expiry_date, input.givenOn, input.override, kind, pet.id);
-  }
+  const tBatch = input.batchId ? await batchInfo(db, input.batchId) : null;
+  if (input.batchId && !tBatch) throw new AppError("Selected batch not found.");
+  const branchId = recordBranch(actor, item, input.branchId, tBatch);
+  const expiredOverride = tBatch ? await checkExpiry(db, actor, tBatch.expiry_date, input.givenOn, input.override, kind, pet.id) : false;
   let visitId = input.visitId ?? null;
   if (!visitId && item) visitId = await visitForInvoice(db, item.invoice_id, pet.id);
   if (!visitId && !input.historical && input.mode === "administered")
@@ -261,7 +276,7 @@ export async function recordGrooming(db: Db, actor: Actor, input: GroomingInput)
   if (input.nextDueDate && (!isDate(input.nextDueDate) || input.nextDueDate <= input.groomedOn))
     throw new AppError("Next grooming date must be a valid date after the grooming date.");
   const item = input.invoiceItemId ? await loadPendingItem(db, input.invoiceItemId, pet.id) : null;
-  const branchId = item?.branch_id ?? input.branchId;
+  const branchId = recordBranch(actor, item, input.branchId, null);
   let visitId = item ? await visitForInvoice(db, item.invoice_id, pet.id) : null;
   if (!visitId) visitId = await ensureVisit(db, actor, pet, branchId, "grooming", `Grooming – ${input.service}`, input.groomedOn, null);
   const rec = (await one<{ id: string }>(
@@ -318,6 +333,7 @@ export async function saveVisit(db: Db, actor: Actor, input: VisitInput) {
   if (input.followUpDate && !isDate(input.followUpDate)) throw new AppError("Follow-up date is invalid.");
   const at = input.visitAt ? new Date(input.visitAt.length === 16 ? input.visitAt + ":00+05:30" : input.visitAt) : new Date();
   if (Number.isNaN(at.getTime())) throw new AppError("Visit date/time is invalid.");
+  if (input.branchId !== null) assertBranch(actor, input.branchId);
   const doctorName = await userName(db, input.doctorId);
   const vals = [input.branchId, at.toISOString(), input.visitType, input.doctorId, doctorName, input.purpose, input.complaint, input.diagnosis,
     input.treatment, input.prescription, input.weightKg, input.temperatureC, input.doctorNotes, input.followUpDate, input.followUpReason];

@@ -1,4 +1,4 @@
-import { q, one } from "@/server/db";
+import { asSystem, q, one } from "@/server/db";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +11,11 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) return new Response("Unauthorized", { status: 401 });
+  // Internal job authenticated by CRON_SECRET: runs without branch restrictions.
+  return asSystem(() => housekeeping());
+}
+
+async function housekeeping() {
   const sessions = await q("delete from vc.sessions where expires_at < now() returning id");
   const noShows = await q(
     `update vc.appointments set status = 'no_show', updated_at = now()

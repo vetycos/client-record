@@ -8,7 +8,7 @@ export default async function PrintInvoice({ params }: { params: Promise<{ id: s
   const user = await getUser();
   if (!user) redirect("/login");
   if (!hasPerm(user, "billing.view")) notFound();
-  const data = await loadInvoice((await params).id);
+  const data = await loadInvoice((await params).id, user.branchIds);
   if (!data) notFound();
   const { inv, items, payments, clinic } = data;
   return (

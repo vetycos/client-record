@@ -1,5 +1,22 @@
 import { execSync } from "node:child_process";
-import { pool, tx, one, q, type Db } from "../src/server/db";
+import { pool, tx, one, q, asSystem, setContextResolver, withDbContext, endPools, type Db } from "../src/server/db";
+
+// Like the web app, every query in the tests runs as the restricted database
+// role (vetycos_app) under row-level security, here with access to every
+// branch. Tests of branch isolation use withDbContext with fewer branches.
+export function installTestContext() {
+  setContextResolver(async () => ({
+    kind: "user",
+    userId: null,
+    branchIds: (await asSystem(() => q<{ id: number }>("select id from vc.branches order by id"))).map((b) => b.id),
+  }));
+}
+installTestContext();
+
+/** Run fn as the web app would for a user who may only access the given branches. */
+export function asBranches<T>(branchIds: number[], fn: () => Promise<T>, userId: string | null = null): Promise<T> {
+  return withDbContext({ kind: "user", userId, branchIds }, fn);
+}
 import { createUser } from "../src/server/domain/users";
 import type { Actor } from "../src/server/domain/common";
 
@@ -27,4 +44,4 @@ export async function makeActors() {
   });
 }
 
-export { pool, tx, one, q, type Db };
+export { pool, tx, one, q, asSystem, withDbContext, endPools, type Db };

@@ -1,5 +1,6 @@
 "use server";
 
+import { checkUpload } from "@/lib/limits";
 import { tx, one, q } from "@/server/db";
 import { requireUser } from "@/server/auth";
 import { run, actorOf, fv, type ActionState } from "@/server/actions-util";
@@ -7,7 +8,6 @@ import { parseUpload, guessMapping, analyze, summarize, commitImport, IMPORT_KIN
 import { AppError } from "@/server/domain/common";
 import { audit } from "@/server/audit";
 
-const MAX_BYTES = 5 * 1024 * 1024;
 
 export async function uploadImportAction(_: ActionState, fd: FormData): Promise<ActionState> {
   return run(async () => {
@@ -16,7 +16,8 @@ export async function uploadImportAction(_: ActionState, fd: FormData): Promise<
     if (!(kind in IMPORT_KINDS)) throw new AppError("Choose what you are importing.");
     const file = fd.get("file");
     if (!(file instanceof File) || file.size === 0) throw new AppError("Choose a file to upload.");
-    if (file.size > MAX_BYTES) throw new AppError("File is larger than 5 MB. Split it into smaller files.");
+    const err = checkUpload("import", file, new Uint8Array(await file.slice(0, 16).arrayBuffer()));
+    if (err) throw new AppError(err);
     const branchId = fv.i(fd, "branch_id");
     if (branchId && !u.branchIds.includes(branchId)) throw new AppError("No access to this branch.");
     const { headers, rows } = await parseUpload(file.name, Buffer.from(await file.arrayBuffer()));
