@@ -11,7 +11,7 @@
     "db:create-admin": "tsx --env-file-if-exists=.env.local scripts/create-admin.ts",
     "db:sample": "tsx --env-file-if-exists=.env.local scripts/sample-data.ts",
     "db:backup": "tsx --env-file-if-exists=.env.local scripts/backup.ts",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test --test-concurrency=1 tests/*.test.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",

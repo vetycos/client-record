@@ -1,4 +1,3 @@
-import "server-only";
 import { q } from "./db";
 import type { Table } from "./export";
 import type { Col } from "./reports";

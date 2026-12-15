@@ -35,6 +35,7 @@ export type Permission =
   | "reports.clinical"
   | "reports.inventory"
   | "settings"
+  | "clinical.config"     // vaccine protocols, intervals (vets)
   | "users"
   | "audit"
   | "import"
@@ -45,7 +46,7 @@ const ALL: Permission[] = [
   "clients.view", "clients.edit", "clients.merge", "pets.view", "pets.edit", "medical.view", "medical.edit",
   "vaccination.record", "grooming.record", "appointments", "reminders", "inventory.view", "inventory.edit",
   "inventory.override_expiry", "suppliers", "expenses", "reports.financial", "reports.clinical", "reports.inventory",
-  "settings", "users", "audit", "import", "backup",
+  "settings", "clinical.config", "users", "audit", "import", "backup",
 ];
 
 export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
@@ -58,7 +59,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   doctor: [
     "dashboard", "billing.view", "clients.view", "pets.view", "pets.edit", "medical.view", "medical.edit",
     "vaccination.record", "grooming.record", "appointments", "reminders", "inventory.view",
-    "inventory.override_expiry", "reports.clinical",
+    "inventory.override_expiry", "reports.clinical", "clinical.config",
   ],
   inventory: [
     "dashboard", "inventory.view", "inventory.edit", "suppliers", "reports.inventory",

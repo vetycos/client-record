@@ -20,7 +20,7 @@ export default function ReminderTable({ rows, showType = true, itemLabel = "Remi
   const [outcome, setOutcome] = useState<ContactStatus>("spoke_to_client");
   const router = useRouter();
   if (rows.length === 0) return <div className="px-4 py-10 text-center text-sm text-slate-400">No reminders in this list.</div>;
-  const message = (r: any) => template.replace("{client}", r.client).replace("{pet}", r.pet).replace("{type}", REMINDER_TYPE_LABELS[r.reminder_type as ReminderType].toLowerCase()).replace("{due}", fmt(r.due_date)).replace("{title}", r.title);
+  const message = (r: any) => template.replace(/\{client\}/g, r.client).replace("{pet}", r.pet).replace("{type}", REMINDER_TYPE_LABELS[r.reminder_type as ReminderType].toLowerCase()).replace("{due}", fmt(r.due_date)).replace("{title}", r.title).replace(/\{clinic\}/g, "VETYCOS");
   return (
     <div className="overflow-x-auto">
       <table className="tbl">
