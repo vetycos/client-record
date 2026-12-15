@@ -61,6 +61,80 @@ function salesBy(groupExpr: string, label: string) {
      group by 1 order by 1`;
 }
 
+/**
+ * Purposes a client comes for, derived from each bill line. Uses the billing
+ * kind stored on the line at the time of sale (so renaming a category later
+ * does not change history); pet food is split out from other pet-shop items;
+ * imported historical bills (no kind) are recognised from their category /
+ * item text.
+ */
+export const PURPOSES: { key: string; label: string }[] = [
+  { key: "consultation", label: "Consultation" },
+  { key: "vaccination", label: "Vaccination" },
+  { key: "grooming", label: "Grooming" },
+  { key: "medicine", label: "Medicines" },
+  { key: "pet_food", label: "Pet food" },
+  { key: "pet_shop", label: "Pet shop & accessories" },
+  { key: "surgery", label: "Surgery" },
+  { key: "home_visit", label: "Home visit" },
+  { key: "parasite", label: "Deworming / tick & flea" },
+  { key: "ultrasound", label: "Ultrasound" },
+  { key: "other", label: "Other" },
+];
+
+const PURPOSE_OF_LINE = `
+  case
+    when coalesce(pc.name, l.category_name) ilike 'pet food%' then 'pet_food'
+    when coalesce(l.category_kind, sc.kind) in ('deworming', 'tick_flea') then 'parasite'
+    when coalesce(l.category_kind, sc.kind) in ('consultation','grooming','pet_shop','medicine','vaccination','ultrasound','surgery','home_visit') then coalesce(l.category_kind, sc.kind)
+    when coalesce(l.category_kind, sc.kind) is null then
+      case
+        when concat_ws(' ', l.category_name, l.description) ~* 'groom|bath|hair ?cut|nail' then 'grooming'
+        when concat_ws(' ', l.category_name, l.description) ~* 'vacc|rabies|dhpp|booster' then 'vaccination'
+        when concat_ws(' ', l.category_name, l.description) ~* 'surg|spay|neuter|castrat|operation' then 'surgery'
+        when concat_ws(' ', l.category_name, l.description) ~* 'home ?visit' then 'home_visit'
+        when concat_ws(' ', l.category_name, l.description) ~* 'ultra ?sound|usg|sonograph' then 'ultrasound'
+        when concat_ws(' ', l.category_name, l.description) ~* 'deworm|tick|flea' then 'parasite'
+        when concat_ws(' ', l.category_name, l.description) ~* 'food|kibble|treat' then 'pet_food'
+        when concat_ws(' ', l.category_name, l.description) ~* 'consult|check ?up|opd' then 'consultation'
+        when concat_ws(' ', l.category_name, l.description) ~* 'medic|inject|tablet|syrup|drug' then 'medicine'
+        when concat_ws(' ', l.category_name, l.description) ~* 'shop|accessor|collar|leash|toy|bowl|shampoo' then 'pet_shop'
+        else 'other'
+      end
+    else 'other'
+  end`;
+
+const CLIENT_PURPOSES_SQL = `${LINES},
+  t as (
+    select l.client_id, l.invoice_id, l.net, ${PURPOSE_OF_LINE} purpose
+      from lines l
+      left join vc.service_categories sc on l.category_kind is null and sc.name = l.category_name
+      left join vc.products pr on pr.id = l.product_id
+      left join vc.product_categories pc on pc.id = pr.category_id
+     where l.client_id is not null),
+  labels(purpose, label) as (values ${PURPOSES.map((p) => `('${p.key}', '${p.label}')`).join(", ")}),
+  per as (
+    select t.client_id, t.purpose, lb.label, count(distinct t.invoice_id)::int times, sum(t.net) rev
+      from t join labels lb on lb.purpose = t.purpose group by 1, 2, 3),
+  main as (
+    select distinct on (client_id) client_id, label, times, rev from per order by client_id, times desc, rev desc),
+  bills as (
+    select client_id, count(*)::int bills, sum(total) billed, sum(balance) due, max(invoice_date) last
+      from vc.invoices where status = 'active' and client_id is not null and invoice_date between $1 and $2 and branch_id = any($3)
+     group by 1)
+  select cl.code, cl.name client, cl.mobile,
+         (select string_agg(p.name, ', ' order by p.name) from vc.pets p where p.client_id = cl.id and p.active) pets,
+         b.bills, b.billed::float billed, b.due::float due, b.last,
+         m.label main_purpose, m.times main_times,
+         (100.0 * m.times / nullif(b.bills, 0))::float main_share,
+         (select string_agg(x.label || ' ×' || x.times, ', ' order by x.times desc, x.rev desc) from per x where x.client_id = cl.id) breakdown,
+         ${PURPOSES.map((p) => `coalesce((select x.rev from per x where x.client_id = cl.id and x.purpose = '${p.key}'), 0)::float "rev_${p.key}"`).join(",\n         ")}
+    from bills b
+    join vc.clients cl on cl.id = b.client_id
+    left join main m on m.client_id = b.client_id
+   order by b.bills desc, b.billed desc
+   limit 5000`;
+
 export const REPORTS: ReportDef[] = [
   {
     key: "daily_sales", title: "Daily sales", group: "Sales", perms: ["reports.financial"], usesRange: true, defaultRange: "month",
@@ -166,6 +240,19 @@ export const REPORTS: ReportDef[] = [
     run: (c) => q(`select cl.code, cl.name client, cl.mobile, count(*)::int invoices, sum(i.total)::float spent, sum(i.balance)::float balance, max(i.invoice_date) last
                      from vc.invoices i join vc.clients cl on cl.id = i.client_id
                     where i.status = 'active' and i.invoice_date between $1 and $2 and i.branch_id = any($3) group by cl.id order by 5 desc limit 1000`, [c.from, c.to, c.branchIds]),
+  },
+  {
+    key: "client_purposes", title: "Client visit purposes", group: "Clients", perms: ["reports.financial"], usesRange: true, defaultRange: "fy",
+    description: "For each client: what they come to you for most (consultation, vaccination, grooming, medicines, pet food, surgery, home visit…), how often, spend per purpose and amount still due.",
+    columns: [
+      { key: "code", header: "Client ID" }, { key: "client", header: "Client" }, { key: "mobile", header: "Mobile" }, { key: "pets", header: "Pets" },
+      { key: "main_purpose", header: "Comes mostly for" }, { key: "main_times", header: "Times (main purpose)", type: "int" },
+      { key: "main_share", header: "% of their bills", type: "pct" }, { key: "breakdown", header: "All purposes (number of bills)" },
+      { key: "bills", header: "Bills", type: "int", total: true }, { key: "billed", header: "Billed", type: "money", total: true },
+      { key: "due", header: "Outstanding", type: "money", total: true }, { key: "last", header: "Last bill", type: "date" },
+      ...PURPOSES.map((p): Col => ({ key: `rev_${p.key}`, header: p.label, type: "money", total: true })),
+    ],
+    run: (c) => q(CLIENT_PURPOSES_SQL, [c.from, c.to, c.branchIds]),
   },
   {
     key: "new_vs_returning", title: "New vs returning clients", group: "Clients", perms: ["reports.financial", "reports.clinical"], usesRange: true, defaultRange: "fy",
