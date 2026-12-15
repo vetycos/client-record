@@ -46,16 +46,18 @@ export async function logoutAction() {
 /** First-run only: creates the first Admin when no users exist. */
 export async function setupAction(_: ActionState, fd: FormData): Promise<ActionState> {
   return run(async () => {
-    const count = await one<{ n: number }>("select count(*)::int as n from vc.users");
-    if (count!.n > 0) throw new AppError("Setup has already been completed. Sign in instead.");
     if (fd.get("password") !== fd.get("password2")) throw new AppError("Passwords do not match.");
-    const branches = (await q<{ id: number }>("select id from vc.branches")).map((b) => b.id);
-    const id = await tx((db) =>
-      createUser(db, null, {
+    const id = await tx(async (db) => {
+      // Serialise concurrent first-run attempts: only one admin can be created this way.
+      await q("lock table vc.users in exclusive mode", [], db);
+      const count = await one<{ n: number }>("select count(*)::int as n from vc.users", [], db);
+      if (count!.n > 0) throw new AppError("Setup has already been completed. Sign in instead.");
+      const branches = (await q<{ id: number }>("select id from vc.branches", [], db)).map((b) => b.id);
+      return createUser(db, null, {
         email: String(fd.get("email") ?? ""), name: String(fd.get("name") ?? ""), role: "admin",
         password: String(fd.get("password") ?? ""), branchIds: branches, mustChange: false,
-      })
-    );
+      });
+    });
     await createSession(id);
     return "/";
   });

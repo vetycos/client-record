@@ -3,6 +3,7 @@ import { one } from "@/server/db";
 import SetupForm from "./SetupForm";
 
 export const metadata = { title: "First-time setup" };
+export const dynamic = "force-dynamic";
 
 export default async function SetupPage() {
   const users = await one<{ n: number }>("select count(*)::int as n from vc.users");
