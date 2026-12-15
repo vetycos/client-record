@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { stockAlerts as loadStockAlerts } from "@/server/inventory-queries";
 import { requireUser, hasPerm } from "@/server/auth";
 import { q, one } from "@/server/db";
 import { parseRange, branchFilter, type SP } from "@/server/filters";
@@ -36,11 +37,7 @@ export default async function Dashboard({ searchParams }: { searchParams: SP }) 
             count(*) filter (where appt_type='home_visit')::int home
            from vc.appointments where (scheduled_at at time zone 'Asia/Kolkata')::date between $1 and $2 and branch_id = any($3) and status <> 'cancelled'`, [range.from, range.to, B]),
     one(`select coalesce(sum(amount),0) total from vc.expenses where spent_on between $1 and $2 and branch_id = any($3)`, [range.from, range.to, B]),
-    one(`with s as (select p.id, b.branch_id, sum(b.qty) qty, p.min_stock from vc.products p join vc.product_batches b on b.product_id = p.id
-                     where p.active and b.branch_id = any($1) group by p.id, b.branch_id, p.min_stock)
-         select (select count(*)::int from s where qty <= min_stock) low,
-                (select count(*)::int from vc.product_batches where branch_id = any($1) and qty > 0 and expiry_date between vc.today() and vc.today() + 60) expiring,
-                (select count(*)::int from vc.product_batches where branch_id = any($1) and qty > 0 and expiry_date < vc.today()) expired`, [B]),
+    loadStockAlerts(B).then((a) => ({ low: a.low.length, expiring: a.expiring.length, expired: a.expired.length })),
     reminderBucketCounts(B),
     q(`select ii.id, ii.description, ii.clinical_action, i.invoice_no, i.id invoice_id, p.name pet, p.id pet_id
          from vc.invoice_items ii join vc.invoices i on i.id = ii.invoice_id left join vc.pets p on p.id = coalesce(ii.pet_id, i.pet_id)
