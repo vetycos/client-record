@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import StaffSelect from "@/components/StaffSelect";
 import {
   addVisit,
   addReminder,
@@ -15,6 +16,7 @@ import {
   type PetWithOwner,
   type Visit,
   type Reminder,
+  type Staff,
   type ReminderType,
   type VisitType,
 } from "@/lib/types";
@@ -47,7 +49,12 @@ export default async function PetDetailPage({ params }: { params: Promise<{ id: 
   const { id } = await params;
   const supabase = await createClient();
 
-  const [{ data: pet, error: petError }, { data: visits }, { data: reminders }] = await Promise.all([
+  const [
+    { data: pet, error: petError },
+    { data: visits },
+    { data: reminders },
+    { data: staffRows },
+  ] = await Promise.all([
     supabase.from("pets").select("*, owners(*)").eq("id", id).single(),
     supabase.from("visits").select("*").eq("pet_id", id).order("visit_date", { ascending: false }),
     supabase
@@ -56,7 +63,9 @@ export default async function PetDetailPage({ params }: { params: Promise<{ id: 
       .eq("pet_id", id)
       .order("status", { ascending: true })
       .order("due_date", { ascending: true }),
+    supabase.from("staff").select("id, full_name, role").eq("active", true).order("full_name"),
   ]);
+  const activeStaff = (staffRows ?? []) as Pick<Staff, "id" | "full_name" | "role">[];
 
   if (petError || !pet) notFound();
 
@@ -236,7 +245,7 @@ export default async function PetDetailPage({ params }: { params: Promise<{ id: 
             </div>
             <div>
               <label htmlFor="assigned_to">Assigned To</label>
-              <input id="assigned_to" name="assigned_to" />
+              <StaffSelect id="assigned_to" name="assigned_to" staff={activeStaff} />
             </div>
             <div className="col-span-2">
               <label htmlFor="notes">Notes</label>
@@ -308,7 +317,7 @@ export default async function PetDetailPage({ params }: { params: Promise<{ id: 
             </div>
             <div>
               <label htmlFor="staff">Veterinarian / Staff</label>
-              <input id="staff" name="staff" />
+              <StaffSelect id="staff" name="staff" staff={activeStaff} />
             </div>
             <div>
               <label htmlFor="amount">Amount (₹)</label>
@@ -361,7 +370,7 @@ export default async function PetDetailPage({ params }: { params: Promise<{ id: 
             </div>
             <div>
               <label htmlFor="reminder_assigned">Assigned To</label>
-              <input id="reminder_assigned" name="reminder_assigned" />
+              <StaffSelect id="reminder_assigned" name="reminder_assigned" staff={activeStaff} />
             </div>
             <div className="col-span-2">
               <label htmlFor="reminder_notes">Reminder Notes</label>
