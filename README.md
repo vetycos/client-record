@@ -34,7 +34,8 @@ Total cost to run: **$0/month** on the free tiers, unless the business grows a l
    run [`supabase/migrations/002_owners_and_codes.sql`](./supabase/migrations/002_owners_and_codes.sql)
    instead — it upgrades your existing tables in place without losing data —
    then run [`supabase/migrations/003_staff.sql`](./supabase/migrations/003_staff.sql)
-   to add the staff list.
+   to add the staff list, and [`supabase/migrations/004_grant_table_access.sql`](./supabase/migrations/004_grant_table_access.sql)
+   so signed-in users can read and write the tables.
 4. Go to **Authentication → Users** and click **Add user** to create your own login
    (the email/password you'll use to sign in to the site). You can add more staff
    logins the same way later.

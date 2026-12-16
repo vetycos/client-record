@@ -124,3 +124,8 @@ create policy "Authenticated users can manage reminders" on reminders
 
 create policy "Authenticated users can manage staff" on staff
   for all using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
+
+-- Newer Supabase projects don't grant table access to signed-in users
+-- automatically; RLS policies above still apply on top of these grants.
+grant select, insert, update, delete on table owners, pets, visits, reminders, staff to authenticated;
+grant usage, select on sequence owners_code_seq, pets_code_seq, visits_code_seq, reminders_code_seq to authenticated;
