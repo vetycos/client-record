@@ -109,3 +109,25 @@ export interface Reminder {
 export interface ReminderWithPet extends Reminder {
   pets: { id: string; code: string; name: string; owners: { name: string; mobile: string | null } | null } | null;
 }
+
+export const STAFF_ROLES = [
+  "Owner",
+  "Doctor",
+  "Groomer",
+  "Groomer Assistant",
+  "Medical Assistant",
+  "Receptionist / Executionist",
+  "Strategist",
+] as const;
+
+export type StaffRole = (typeof STAFF_ROLES)[number];
+
+export interface Staff {
+  id: string;
+  full_name: string;
+  role: StaffRole;
+  phone: string | null;
+  active: boolean;
+  created_at: string;
+  updated_at: string;
+}

@@ -51,6 +51,9 @@ export default function Nav() {
           <Link href="/reminders" className="rounded px-2 py-1 text-sm font-bold hover:bg-white/10">
             Reminders
           </Link>
+          <Link href="/staff" className="rounded px-2 py-1 text-sm font-bold hover:bg-white/10">
+            Staff
+          </Link>
           <Link href="/owners/new" className="rounded px-2 py-1 text-sm font-bold hover:bg-white/10">
             + Owner
           </Link>

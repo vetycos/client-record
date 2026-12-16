@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import type { ReminderType, VisitType } from "@/lib/types";
+import { STAFF_ROLES, type ReminderType, type StaffRole, type VisitType } from "@/lib/types";
 
 export async function addOwner(formData: FormData) {
   const supabase = await createClient();
@@ -260,6 +260,45 @@ export async function deleteReminder(reminderId: string, petId: string) {
   revalidatePath(`/pets/${petId}`);
   revalidatePath("/");
   revalidatePath("/reminders");
+}
+
+function staffFields(formData: FormData) {
+  const fullName = String(formData.get("full_name") ?? "").trim();
+  if (!fullName) throw new Error("Enter the staff member's name.");
+  const role = String(formData.get("role") ?? "");
+  if (!STAFF_ROLES.includes(role as StaffRole)) throw new Error("Choose a valid role.");
+  return { full_name: fullName, role, phone: emptyToNull(formData.get("phone")) };
+}
+
+export async function addStaff(formData: FormData) {
+  const supabase = await createClient();
+  const { error } = await supabase.from("staff").insert(staffFields(formData));
+  if (error) throw new Error(error.message);
+  revalidatePath("/staff");
+  redirect("/staff");
+}
+
+export async function updateStaff(staffId: string, formData: FormData) {
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("staff")
+    .update({
+      ...staffFields(formData),
+      active: formData.get("active") === "on",
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", staffId);
+  if (error) throw new Error(error.message);
+  revalidatePath("/staff");
+  redirect("/staff");
+}
+
+export async function deleteStaff(staffId: string) {
+  const supabase = await createClient();
+  const { error } = await supabase.from("staff").delete().eq("id", staffId);
+  if (error) throw new Error(error.message);
+  revalidatePath("/staff");
+  redirect("/staff");
 }
 
 function emptyToNull(value: FormDataEntryValue | null): string | null {
