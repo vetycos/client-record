@@ -84,6 +84,18 @@ create table if not exists reminders (
   created_by uuid references auth.users(id)
 );
 
+create table if not exists staff (
+  id uuid primary key default gen_random_uuid(),
+  full_name text not null,
+  role text not null check (
+    role in ('Owner', 'Doctor', 'Groomer', 'Groomer Assistant', 'Medical Assistant', 'Receptionist / Executionist', 'Strategist')
+  ),
+  phone text,
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 create index if not exists idx_pets_owner_id on pets(owner_id);
 create index if not exists idx_visits_pet_id on visits(pet_id);
 create index if not exists idx_visits_visit_date on visits(visit_date);
@@ -96,6 +108,7 @@ alter table owners enable row level security;
 alter table pets enable row level security;
 alter table visits enable row level security;
 alter table reminders enable row level security;
+alter table staff enable row level security;
 
 create policy "Authenticated users can manage owners" on owners
   for all using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
@@ -107,4 +120,7 @@ create policy "Authenticated users can manage visits" on visits
   for all using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
 
 create policy "Authenticated users can manage reminders" on reminders
+  for all using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
+
+create policy "Authenticated users can manage staff" on staff
   for all using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');

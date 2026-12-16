@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter, usePathname } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -27,7 +28,14 @@ export default function Nav() {
   return (
     <header className="sticky top-0 z-10 bg-brand-700 text-white">
       <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-3 px-4 py-3">
-        <Link href="/" className="text-lg font-extrabold tracking-wide">
+        <Link href="/" className="flex items-center gap-2 text-lg font-extrabold tracking-wide">
+          <Image
+            src="/vetycos-logo.png"
+            alt="Vetycos Pets & Exotics logo"
+            width={40}
+            height={40}
+            className="h-10 w-10 rounded-full bg-white"
+          />
           VETYCOS
         </Link>
         <nav className="flex flex-wrap items-center gap-1">

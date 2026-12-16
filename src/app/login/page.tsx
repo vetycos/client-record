@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -30,7 +31,13 @@ export default function LoginPage() {
     <div className="flex min-h-[80vh] items-center justify-center">
       <form onSubmit={handleSubmit} className="card w-full max-w-sm space-y-4">
         <div className="text-center">
-          <div className="text-3xl">🐾</div>
+          <Image
+            src="/vetycos-logo.png"
+            alt="Vetycos Pets & Exotics logo"
+            width={128}
+            height={128}
+            className="mx-auto mb-2 h-32 w-32"
+          />
           <h1 className="text-xl font-bold text-brand-700">Vetycos</h1>
           <p className="text-sm text-gray-500">Sign in to manage client records</p>
         </div>

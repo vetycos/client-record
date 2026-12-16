@@ -28,11 +28,13 @@ Total cost to run: **$0/month** on the free tiers, unless the business grows a l
 3. Once the project is ready, open **SQL Editor** in the left sidebar, click
    **New query**, paste the entire contents of [`supabase/schema.sql`](./supabase/schema.sql)
    from this repo, and click **Run**. This creates the tables for owners, pets,
-   visits, and reminders.
+   visits, reminders, and staff.
 
    If you already set up an earlier version of this app and have real data in it,
    run [`supabase/migrations/002_owners_and_codes.sql`](./supabase/migrations/002_owners_and_codes.sql)
-   instead — it upgrades your existing tables in place without losing data.
+   instead — it upgrades your existing tables in place without losing data —
+   then run [`supabase/migrations/003_staff.sql`](./supabase/migrations/003_staff.sql)
+   to add the staff list.
 4. Go to **Authentication → Users** and click **Add user** to create your own login
    (the email/password you'll use to sign in to the site). You can add more staff
    logins the same way later.
